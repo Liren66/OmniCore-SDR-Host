@@ -260,12 +260,13 @@ namespace {
         return out.str();
     }
     // och info: one screen, grouped; details stay in och power / och firmware.
+    std::string selection_hint(const std::string &what, int argc, char **argv);
     void print_device_summary(const och_device_info &i, const och_firmware_info *f, const och_time_status *t,
-                              const och_power_status *p) {
+                              const och_power_status *p, bool show_banner = true) {
         using presentation::tone;
         namespace d = presentation::detail;
         auto &o = std::cout;
-        presentation::banner(o);
+        if (show_banner) presentation::banner(o);
         presentation::section("Device", o);
 
         presentation::group("Identity", o);
@@ -354,7 +355,8 @@ namespace {
         presentation::note("Link speed is negotiated; RX and TX share one USB link and sample clock.", o);
     }
     void print_info(const och_device_info &i, bool json_mode, const och_power_status *power = nullptr,
-                    const och_firmware_info *bridge = nullptr, const och_time_status *time = nullptr) {
+                    const och_firmware_info *bridge = nullptr, const och_time_status *time = nullptr,
+                    bool show_banner = true) {
         if (json_mode) {
             std::cout << "{\"serial\":" << json(i.serial) << ",\"name\":" << json(i.name)
                       << ",\"driver\":" << json(i.driver) << ",\"firmware\":" << json(i.firmware)
@@ -383,7 +385,7 @@ namespace {
             if (power) std::cout << ",\"power\":" << power_json(*power);
             std::cout << '}';
         } else if (power || bridge || time) {
-            print_device_summary(i, bridge, time, power);
+            print_device_summary(i, bridge, time, power, show_banner);
         } else {
             presentation::device(i, false, std::cout);
         }
@@ -1540,18 +1542,56 @@ namespace {
         }
         if (opt.command == "info") {
             allowed(opt, {});
-            och::device d(opt.get("serial"));
-            auto info = d.info();
-            auto power = d.power_status();
-            och_firmware_info bridge{};
-            bridge.struct_size = sizeof bridge;
-            och::check(och_get_firmware_info(d.native_handle(), &bridge));
-            och_time_status time{};
-            time.struct_size = sizeof time;
-            const bool have_time = och_get_time(d.native_handle(), &time) == OCH_OK;
-            print_info(info, json_mode, &power, &bridge, have_time ? &time : nullptr);
-            if (json_mode) std::cout << '\n';
-            return 0;
+            auto show = [&](const std::string &serial, bool show_banner) {
+                och::device d(serial);
+                auto info = d.info();
+                auto power = d.power_status();
+                och_firmware_info bridge{};
+                bridge.struct_size = sizeof bridge;
+                och::check(och_get_firmware_info(d.native_handle(), &bridge));
+                och_time_status time{};
+                time.struct_size = sizeof time;
+                const bool have_time = och_get_time(d.native_handle(), &time) == OCH_OK;
+                print_info(info, json_mode, &power, &bridge, have_time ? &time : nullptr, show_banner);
+            };
+            // Without --serial and with several boards attached, read each in
+            // turn (one open device at a time) instead of refusing.
+            std::vector<std::string> serials;
+            if (!opt.has("serial"))
+                for (const auto &i: och::find()) serials.emplace_back(i.serial);
+            if (serials.size() < 2) {
+                show(opt.get("serial"), true);
+                if (json_mode) std::cout << '\n';
+                return 0;
+            }
+            int failed = 0;
+            if (json_mode) std::cout << '[';
+            for (size_t n = 0; n < serials.size(); ++n) {
+                if (json_mode && n) std::cout << ',';
+                try {
+                    show(serials[n], n == 0);
+                } catch (const std::exception &e) {
+                    ++failed;
+                    if (json_mode)
+                        std::cout << "{\"serial\":" << json(serials[n]) << ",\"error\":" << json(e.what()) << '}';
+                    else {
+                        std::cerr << '\n';
+                        presentation::status(presentation::level::fail, serials[n] + ": " + e.what(), std::cerr);
+                        const auto hint = selection_hint(e.what(), 0, nullptr);
+                        if (!hint.empty()) presentation::status(presentation::level::info, hint, std::cerr);
+                    }
+                }
+            }
+            if (json_mode)
+                std::cout << "]\n";
+            else {
+                std::cout << '\n';
+                presentation::status(failed ? presentation::level::warn : presentation::level::ok,
+                                     std::to_string(serials.size() - failed) + " of " +
+                                             std::to_string(serials.size()) + " devices read.",
+                                     std::cout);
+            }
+            return failed ? 1 : 0;
         }
         if (opt.command == "firmware") return run_firmware(opt);
         if (opt.command == "sync") return run_sync(opt);
@@ -1804,6 +1844,44 @@ namespace {
         }
         throw std::invalid_argument("unknown command: " + opt.command + "; use och help");
     }
+
+    // The command line as typed, with one option appended, for "run this instead" hints.
+    std::string command_with(int argc, char **argv, const std::string &option, const std::string &value) {
+        std::string out = "och";
+        for (int i = 1; i < argc; ++i) {
+            const std::string a = argv[i];
+            out += ' ';
+            out += a.find_first_of(" \t'\"") == std::string::npos ? a : "'" + a + "'";
+        }
+        return out + ' ' + option + ' ' + value;
+    }
+    // What to do next when a command failed because of how boards were selected; empty if the
+    // error is about something else. Lists the boards connected now.
+    std::string selection_hint(const std::string &what, int argc, char **argv) {
+        const bool several = what.rfind("multiple devices", 0) == 0;
+        const bool sync_list = what.rfind("several devices connected", 0) == 0;
+        const bool unknown = what.rfind("no device with serial", 0) == 0;
+        const bool busy = what.find("another OmniCore Host process") != std::string::npos;
+        if (!several && !sync_list && !unknown && !busy) return {};
+        std::vector<std::string> serials;
+        try {
+            for (const auto &i: och::find()) serials.emplace_back(i.serial);
+        } catch (const std::exception &) {
+        }
+        if (serials.empty()) return {};
+        if (several)
+            return "Several boards are connected; choose one with --serial, e.g. " +
+                   command_with(argc, argv, "--serial", serials.front()) + ". och find lists them all.";
+        if (sync_list) {
+            std::string list;
+            for (const auto &x: serials) list += (list.empty() ? "" : ",") + x;
+            return "List every board, master first, e.g. " + command_with(argc, argv, "--devices", list) +
+                   ". Reorder the list to choose another master.";
+        }
+        if (unknown) return "Serial numbers are case-sensitive; copy one from och find.";
+        return "Another och, SoapySDR or MATLAB session has this board open; close it and retry, or use another "
+               "board with --serial (och find lists them).";
+    }
 } // namespace
 int main(int argc, char **argv) {
 #if defined(_WIN32) && !defined(OCH_CLI_TEST)
@@ -1851,20 +1929,26 @@ int main(int argc, char **argv) {
     try {
         return execute(parse(argc, argv));
     } catch (const std::invalid_argument &e) {
+        const auto hint = selection_hint(e.what(), argc, argv);
         if (json_mode)
-            std::cerr << "{\"error\":" << json(e.what()) << ",\"exit_code\":2}\n";
+            std::cerr << "{\"error\":" << json(e.what()) << (hint.empty() ? "" : ",\"hint\":" + json(hint))
+                      << ",\"exit_code\":2}\n";
         else {
             std::cerr << '\n';
             presentation::status(presentation::level::fail, std::string("Invalid argument: ") + e.what(), std::cerr);
+            if (!hint.empty()) presentation::status(presentation::level::info, hint, std::cerr);
             presentation::note("Exit code 2. See och help, or och commands for control names.", std::cerr);
         }
         return 2;
     } catch (const std::exception &e) {
+        const auto hint = selection_hint(e.what(), argc, argv);
         if (json_mode)
-            std::cerr << "{\"error\":" << json(e.what()) << ",\"exit_code\":1}\n";
+            std::cerr << "{\"error\":" << json(e.what()) << (hint.empty() ? "" : ",\"hint\":" + json(hint))
+                      << ",\"exit_code\":1}\n";
         else {
             std::cerr << '\n';
             presentation::status(presentation::level::fail, e.what(), std::cerr);
+            if (!hint.empty()) presentation::status(presentation::level::info, hint, std::cerr);
             presentation::note("Exit code 1. The command did not complete.", std::cerr);
         }
         return 1;

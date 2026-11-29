@@ -23,7 +23,7 @@ namespace och_cli::help_view {
         static const std::vector<help_group> groups = {
                 {"Device",
                  {{"find", "List connected OmniCoreSDR devices"},
-                  {"info", "Identity, firmware, USB link, time base, power"},
+                  {"info", "Identity, firmware, USB link, time base, power (all boards without --serial)"},
                   {"power [status]", "USB-C power from the startup log"},
                   {"rssi on|off", "Switch RX RSSI reporting (off after power-up)"},
                   {"rssi [--count N] [--interval 0.5]", "RX1/RX2 RSSI, relative dB; --count 0 = until Ctrl+C"},

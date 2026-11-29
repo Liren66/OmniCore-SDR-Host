@@ -2,6 +2,11 @@
 
 Features added in each release. For matching firmware versions see [Firmware Compatibility](docs/firmware-compatibility.md); for measured data see [Benchmarks](docs/benchmarks.md). The C ABI has been 1 throughout: new fields are always appended to the end of a struct or take over a previously reserved slot, and stay compatible with older callers through `struct_size`. New functions need a library that includes those exports.
 
+## 0.8.1 (2026-11-30)
+
+- With several boards connected, `och info` without `--serial` reads every board in turn instead of failing; `--json` then prints an array. Output for one board, or with `--serial`, is unchanged.
+- Board-selection errors list the connected serials, and a mistyped serial reports `no device with serial X` instead of "device not found". This applies to the C API, SoapySDR and MATLAB too. The CLI adds a hint with the command to run next (`hint` in `--json` errors). See [Troubleshooting](docs/troubleshooting.md#several-boards-connected).
+
 ## 0.8.0 (2026-11-13)
 
 - SoapySDR plugin (`bindings/soapy`, driver name `omnicore`): usable directly from GNU Radio, SDR++, SDRangel, and SoapySDR Python / C++. Source builds only. See [SoapySDR Plugin](docs/soapy.md).

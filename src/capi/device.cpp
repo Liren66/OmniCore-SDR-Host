@@ -26,14 +26,9 @@ int och_open(const char *serial, och_device **out) {
     return protect([&] {
         require(out != nullptr, OCH_INVALID, "null device output");
         *out = nullptr;
-        auto all = och::transport::enumerate();
-        std::vector<och::transport::DeviceId> match;
-        for (auto &d: all)
-            if (!serial || !*serial || d.serial == serial) match.push_back(d);
-        require(!match.empty(), OCH_NOT_FOUND, och::transport::not_found_message());
-        require(match.size() == 1, OCH_INVALID, "multiple devices; specify a serial number");
+        const auto id = select_device(och::transport::enumerate(), serial ? serial : "");
         auto d = std::make_unique<och_device>();
-        d->open(match.front());
+        d->open(id);
         *out = d.release();
         return OCH_OK;
     });

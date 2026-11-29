@@ -44,6 +44,22 @@ namespace och::core {
         if (!ok) throw Failure(code, why);
     }
 
+    // Pick the one device to open: the one whose serial matches, or the only one connected.
+    // The errors name the connected serials so the caller can retry with one of them.
+    inline transport::DeviceId select_device(const std::vector<transport::DeviceId> &all,
+                                             const std::string &serial) {
+        require(!all.empty(), OCH_NOT_FOUND, transport::not_found_message());
+        std::string list;
+        for (const auto &d: all) list += (list.empty() ? "" : ", ") + d.serial;
+        if (serial.empty()) {
+            require(all.size() == 1, OCH_INVALID, "multiple devices; specify a serial number (connected: " + list + ")");
+            return all.front();
+        }
+        for (const auto &d: all)
+            if (d.serial == serial) return d;
+        throw Failure(OCH_NOT_FOUND, "no device with serial " + serial + " (connected: " + list + ")");
+    }
+
     inline uint64_t now_ns() {
         return std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch())
                 .count();

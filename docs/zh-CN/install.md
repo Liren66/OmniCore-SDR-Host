@@ -16,20 +16,20 @@ Linux 与 macOS 版提供与 Windows 相同的 `och` 命令行、C ABI 1 和 C++
 **Linux**：
 
 ```bash
-tar -xzf OmniCoreHost-0.8.0-linux-x86_64.tar.gz
-sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-linux /opt/omnicore/0.8.0
-sudo ln -sfn /opt/omnicore/0.8.0/bin/och /usr/local/bin/och
-sudo install -m 0644 /opt/omnicore/0.8.0/share/omnicore/60-omnicore.rules /etc/udev/rules.d/
+tar -xzf OmniCoreHost-0.8.1-linux-x86_64.tar.gz
+sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-linux /opt/omnicore/0.8.1
+sudo ln -sfn /opt/omnicore/0.8.1/bin/och /usr/local/bin/och
+sudo install -m 0644 /opt/omnicore/0.8.1/share/omnicore/60-omnicore.rules /etc/udev/rules.d/
 sudo udevadm control --reload-rules
 ```
 
 **macOS**（不需要驱动或 udev 规则）：
 
 ```bash
-tar -xzf OmniCoreHost-0.8.0-macos-universal.tar.gz
+tar -xzf OmniCoreHost-0.8.1-macos-universal.tar.gz
 xattr -dr com.apple.quarantine OmniCoreHost-macos   # 浏览器下载的归档会被 Gatekeeper 隔离
-sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-macos /opt/omnicore/0.8.0
-sudo ln -sfn /opt/omnicore/0.8.0/bin/och /usr/local/bin/och
+sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-macos /opt/omnicore/0.8.1
+sudo ln -sfn /opt/omnicore/0.8.1/bin/och /usr/local/bin/och
 ```
 
 之后在任意目录运行 `och version`、`och info`。应用本身不需要 sudo。
@@ -49,7 +49,7 @@ bash tools/build-linux.sh                      # 安装到 dist/OmniCoreHost-lin
 ```bash
 /usr/bin/cmake -S . -B build/linux -G Ninja -DCMAKE_BUILD_TYPE=Release
 /usr/bin/cmake --build build/linux -j4
-sudo /usr/bin/cmake --install build/linux --prefix /opt/omnicore/0.8.0
+sudo /usr/bin/cmake --install build/linux --prefix /opt/omnicore/0.8.1
 ```
 
 **macOS**：

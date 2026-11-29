@@ -131,15 +131,13 @@ namespace {
         Info info{};
         bool known = false;
         explicit Session(const char *wanted) {
-            auto found = matching(wanted ? wanted : "");
-            require(!found.empty(), OCH_NOT_FOUND, not_found_message());
-            require(found.size() == 1, OCH_INVALID, "multiple devices; specify a serial number");
-            serial = found.front().serial;
+            const auto id = select_device(enumerate(), wanted ? wanted : "");
+            serial = id.serial;
             const auto lock = owner.acquire(serial);
             require(lock != DeviceLock::Result::unavailable, OCH_IO, "device mutex unavailable");
             require(lock != DeviceLock::Result::busy, OCH_BUSY,
                     "device is open in an OmniCore Host process; close it first");
-            link = och::transport::open(found.front());
+            link = och::transport::open(id);
             known = read_info(*link, info);
         }
         // After a reset: wait for the same serial to come back in the given mode.

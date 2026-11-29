@@ -2,9 +2,22 @@
 
 ## Device not found
 
-First run och-driver check and och find --json, and check whether the target data device 1A86:5537 uses libusbK and enumerated successfully. find does not open the device to query the link speed; unknown in the default text output and usb_speed_mbps=0 in JSON both mean it was not queried. Then run och info to check the actual USB3 / USB2 High-Speed link and whether exclusive open succeeds. Do not switch the WCH-Link to libusbK. With several matching devices you must use --serial.
+First run och-driver check and och find --json, and check whether the target data device 1A86:5537 uses libusbK and enumerated successfully. find does not open the device to query the link speed; unknown in the default text output and usb_speed_mbps=0 in JSON both mean it was not queried. Then run och info to check the actual USB3 / USB2 High-Speed link and whether exclusive open succeeds. Do not switch the WCH-Link to libusbK. With several matching devices you must use --serial; see [Several boards connected](#several-boards-connected).
 
 Device Manager code 43 and port reset failures are USB enumeration problems and must not be handled as stream faults after a successful open. Save the diagnostic information, then check power, cable, and port. If the driver is rejected by security policy, follow the installation notes; signature enforcement and Memory Integrity are never turned off automatically.
+
+## Several boards connected
+
+With several boards connected, error messages list the serials that are connected now, and the CLI adds an `INFO` line with a command you can run next (the `hint` field with `--json`):
+
+| Error | Cause | What to do |
+|---|---|---|
+| `multiple devices; specify a serial number (connected: …)` | No board was chosen | Add `--serial SERIAL`. `och info` and `och find` do not need it; they list every board |
+| `no device with serial X (connected: …)` | Wrong serial (case-sensitive) | Copy one from `och find` |
+| `several devices connected; list them with --devices …` | `och sync` without `--devices` | List every board, master first |
+| `device already owned by another OmniCore Host process` | Another och, SoapySDR or MATLAB session has this board open | Close that session and retry, or use another board |
+
+SoapySDR and MATLAB get the same message with the serial list; choose a board with `serial=SERIAL` and `omnicore.Device("SERIAL")` respectively.
 
 ## Power query shows unknown
 

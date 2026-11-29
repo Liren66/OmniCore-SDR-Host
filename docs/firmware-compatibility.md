@@ -6,11 +6,12 @@ The host installer only installs the Windows programs, the host C/C++ developmen
 
 Since OCH 0.6.0, only the framed USB transport is supported (each 16 KiB block carries a 16 B header and a sample time), which requires Zynq firmware [v2026.11.07](https://github.com/Liren66/OmniCore-SDR-Firmware/releases/tag/v2026.11.07) or later. If `system_info?` does not contain `transport=framed16k` when the device is opened, `och_open` returns `OCH_UNSUPPORTED` and asks you to load FPGA `CH32H417_IP` 1.3 and `SDK_CMD_1.1`.
 
-The current release, OCH 0.8.0, recommends firmware [v2026.11.08](https://github.com/Liren66/OmniCore-SDR-Firmware/releases/tag/v2026.11.08) (Zynq `SDK_CMD_1.2_20261107_SYNC` + CH32 bridge 1.0.1). 0.7.2 and 0.8.0 add no new firmware requirements: 0.7.2 added macOS support and refactored the core, and 0.8.0 added the SoapySDR plugin and the MATLAB toolbox, both of which only call the public C interface.
+The current release, OCH 0.8.1, recommends firmware [v2026.11.08](https://github.com/Liren66/OmniCore-SDR-Firmware/releases/tag/v2026.11.08) (Zynq `SDK_CMD_1.2_20261107_SYNC` + CH32 bridge 1.0.1). 0.7.2, 0.8.0 and 0.8.1 add no new firmware requirements: 0.7.2 added macOS support and refactored the core, 0.8.0 added the SoapySDR plugin and the MATLAB toolbox, both of which only call the public C interface, and 0.8.1 only improves `och info` and board-selection errors with several boards connected.
 
 | OCH | Zynq firmware (BOOT.bin) | FPGA `CH32H417_IP` | SDK identifier | CH32 bridge |
 |---|---|---|---|---|
-| **0.8.0** | Same as 0.7.1; v2026.11.08 recommended | 1.3 (`0x01030001`) | `SDK_CMD_1.2_20261107_SYNC` | **1.0.1** (1.0.0 still works) |
+| **0.8.1** | Same as 0.8.0 | 1.3 (`0x01030001`) | `SDK_CMD_1.2_20261107_SYNC` | **1.0.1** (1.0.0 still works) |
+| 0.8.0 | Same as 0.7.1; v2026.11.08 recommended | 1.3 (`0x01030001`) | `SDK_CMD_1.2_20261107_SYNC` | 1.0.1 (1.0.0 still works) |
 | 0.7.2 | Same as 0.7.1 | 1.3 (`0x01030001`) | `SDK_CMD_1.2_20261107_SYNC` | 1.0.1 (1.0.0 still works) |
 | 0.7.1 | Same as 0.7.0; reading the USB-C current every time needs CH32 bridge 1.0.1 ([v2026.11.08](https://github.com/Liren66/OmniCore-SDR-Firmware/releases/tag/v2026.11.08)) | 1.3 (`0x01030001`) | `SDK_CMD_1.2_20261107_SYNC` | **1.0.1** (1.0.0 still works, but the USB-C current can only be read the first time after power-up) |
 | 0.7.0 | v2026.11.07 or later; `och sync` needs v2026.11.07.2 (SDK_CMD_1.2, FPGA with OC_SYNC_AXI 1.0) | 1.3 (`0x01030001`) | `SDK_CMD_1.2_20261107_SYNC` | 1.0.0 (unchanged) |

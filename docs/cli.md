@@ -27,7 +27,7 @@ Conclusions use status tags: `OK` (success / no faults), `INFO`, `WARN` (device 
    / / / / __ `__ \/ __ \/ / /   / __ \/ ___/ _ \   \__ \/ / / / /_/ /
   / /_/ / / / / / / / / / / /___/ /_/ / /  /  __/  ___/ / /_/ / _, _/
   \____/_/ /_/ /_/_/ /_/_/\____/\____/_/   \___/  /____/_____/_/ |_|
-  OmniCore Host 0.8.0  |  OmniCoreSDR control and IQ streaming  |  ABI 1
+  OmniCore Host 0.8.1  |  OmniCoreSDR control and IQ streaming  |  ABI 1
 
 ━━ DEVICE ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
@@ -163,6 +163,8 @@ For the FIR and clock file formats, transaction boundaries, and actual clock lim
 Reference and LO sources accept `internal/external` or `0/1`, internal by default. The nominal RF range of the external LO is 70 MHz..4 GHz, with a physical input at twice that; in the external state, frequency commands only declare the frequency and cannot tune the signal source. Returning to internal restores the previous internal PLL frequency. The ADF4002 MUXOUT only connects to D5, so software cannot read back lock or whether the LED is lit, and `locked=-1` / `led_on=-1` must stay unknown. `gpio_verified=1` from the communication self-test only proves the GPIO pad read-back; watch D5 blink three times to supply evidence of the chip responding. See [Reference Clock and External LO](reference-lo.md).
 
 find only enumerates the matching devices on the system (the same on Windows, Linux, and macOS) and does not open the USB pipes to probe the link speed. A speed that has not been queried is shown as unknown in the default text; for compatibility, usb_speed_mbps in JSON is still 0, which also means not queried. Run info when you need to confirm the actual link; do not take a 0 from the enumeration stage as the transfer speed or as evidence of a disconnect.
+
+With several boards attached and no --serial, och info opens and reads each board in turn (one open at a time); --json then prints an array, a board that fails to read appears as {"serial","error"}, and the exit code is 1 if any board failed. With one board, or with --serial, the output is unchanged.
 
 ## USB-C power information
 

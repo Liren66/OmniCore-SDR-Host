@@ -9,7 +9,7 @@ OmniCore Host (OCH) is the host-side software for **OmniCoreSDR** (AD9361 + Zynq
 
 | Version | Platforms | Interface | License |
 |---|---|---|---|
-| **0.8.0** (C ABI 1) | Windows 10/11 x64 · Linux x86_64 · macOS 12+ (universal) | Plain C ABI + header-only C++ RAII wrapper | GPL-3.0-or-later |
+| **0.8.1** (C ABI 1) | Windows 10/11 x64 · Linux x86_64 · macOS 12+ (universal) | Plain C ABI + header-only C++ RAII wrapper | GPL-3.0-or-later |
 
 [Download a release](https://github.com/Liren66/OmniCore-SDR-Host/releases){ .md-button .md-button--primary }
 [Installation](install.md){ .md-button }

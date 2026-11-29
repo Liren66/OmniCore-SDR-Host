@@ -2,9 +2,22 @@
 
 ## 找不到设备
 
-先运行 och-driver check、och find --json，检查目标数据设备 1A86:5537 是否使用 libusbK、是否成功枚举。find 不打开设备查询链路速度，默认文本的 unknown、JSON 的 usb_speed_mbps=0 都表示未查询；继续运行 och info 检查实际 USB3 / USB2 High-Speed 链路和独占打开结果。不要把 WCH-Link 改成 libusbK。多个匹配设备必须用 --serial。
+先运行 och-driver check、och find --json，检查目标数据设备 1A86:5537 是否使用 libusbK、是否成功枚举。find 不打开设备查询链路速度，默认文本的 unknown、JSON 的 usb_speed_mbps=0 都表示未查询；继续运行 och info 检查实际 USB3 / USB2 High-Speed 链路和独占打开结果。不要把 WCH-Link 改成 libusbK。多个匹配设备必须用 --serial，见[连接多块板](#连接多块板)。
 
 设备管理器代码 43、端口重置失败属于 USB 枚举问题，不能当作正常打开后的流故障处理。保存诊断信息后检查供电/线缆/端口。驱动被安全策略拒绝时按安装说明处理，不自动关闭签名检查或内存完整性。
+
+## 连接多块板
+
+连了多块板时，出错信息会列出当前连接的序列号，CLI 还会用 `INFO` 给出下一步可以直接运行的命令（`--json` 时放在 `hint` 字段）：
+
+| 报错 | 原因 | 怎么做 |
+|---|---|---|
+| `multiple devices; specify a serial number (connected: …)` | 没有指定板子 | 加 `--serial 序列号`。`och info` 和 `och find` 不需要，它们会列出全部板子 |
+| `no device with serial X (connected: …)` | 序列号写错（区分大小写） | 从 `och find` 复制序列号 |
+| `several devices connected; list them with --devices …` | `och sync` 没有 `--devices` | 按“主板在前”列出全部板子 |
+| `device already owned by another OmniCore Host process` | 另一个 och、SoapySDR 或 MATLAB 会话正打开这块板 | 关掉那个会话后重试，或者换一块板 |
+
+SoapySDR 和 MATLAB 也会收到带序列号列表的同一条信息，分别用 `serial=序列号` 和 `omnicore.Device("序列号")` 指定板子。
 
 ## 电源查询显示 unknown
 

@@ -1,4 +1,4 @@
-OmniCore Host (OCH) 0.8.0 — Windows Installation and Driver Notes
+OmniCore Host (OCH) 0.8.1 — Windows Installation and Driver Notes
 (Chinese version: INSTALL_WINDOWS.zh-CN.txt)
 
 Scope
@@ -15,7 +15,7 @@ Scope
   verified on hardware under Windows.
 
 First installation
-  1. Close any other software that accesses the SDR and run OmniCoreHost-0.8.0-win64-setup.exe.
+  1. Close any other software that accesses the SDR and run OmniCoreHost-0.8.1-win64-setup.exe.
   2. Accept the normal Windows administrator UAC prompt. Keep the "Install/check libusbK" option.
   3. After installation, open a new terminal and run:
        och find
