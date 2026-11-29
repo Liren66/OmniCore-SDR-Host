@@ -115,7 +115,16 @@ int Stream::send(const void *data, size_t count, uint32_t mflags, uint64_t mtime
     if (!io.owns_lock() || reconfiguring) return OCH_TIMEOUT;
     require(count <= std::numeric_limits<size_t>::max() / (8 * nchan), OCH_INVALID, "sample count overflow");
     require(!flushing, OCH_BUSY, "TX flush in progress");
-    if (stop_requested) return OCH_STOPPED;
+    // Like await_rx: a worker that stopped on an error reports it instead of a bare STOPPED,
+    // which would leave och_last_error() empty.
+    auto stopped = [&] {
+        if (!running) {
+            auto e = error();
+            if (!e.empty()) throw Failure(OCH_IO, "TX worker stopped: " + e);
+        }
+        return OCH_STOPPED;
+    };
+    if (stop_requested) return stopped();
     size_t width = sample_size(args.format);
     auto p = static_cast<const uint8_t *>(data);
     if (args.format == OCH_SC16 || args.format == OCH_FC32)
@@ -124,7 +133,7 @@ int Stream::send(const void *data, size_t count, uint32_t mflags, uint64_t mtime
     auto until = now_ns() + uint64_t(timeout) * 1000000;
     while (*accepted < count) {
         if (reconfiguring) return *accepted ? OCH_OK : OCH_TIMEOUT;
-        if (stop_requested) return *accepted ? OCH_OK : OCH_STOPPED;
+        if (stop_requested) return *accepted ? OCH_OK : stopped();
         auto b = ring.write();
         if (!b) {
             if (ever_started && !running) throw Failure(OCH_IO, "TX worker stopped: " + error());
@@ -133,7 +142,7 @@ int Stream::send(const void *data, size_t count, uint32_t mflags, uint64_t mtime
             auto remaining = static_cast<uint32_t>(std::max<uint64_t>(1, (until - now) / 1000000));
             ring.wait_write(remaining, stop_requested, &reconfiguring);
             if (reconfiguring) return *accepted ? OCH_OK : OCH_TIMEOUT;
-            if (stop_requested) return *accepted ? OCH_OK : OCH_STOPPED;
+            if (stop_requested) return *accepted ? OCH_OK : stopped();
             continue;
         }
         size_t frames = std::min(count - *accepted, ring.block_bytes() / group);

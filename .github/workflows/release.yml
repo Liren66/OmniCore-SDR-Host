@@ -292,31 +292,39 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
-      # With archive: false the artifact name is the file name.
+      # With archive: false the artifact name is the file name. skip-decompress keeps each file
+      # as uploaded: without it download-artifact unpacks the MATLAB .zip files into folders and
+      # the count below finds only the three OmniCoreHost files (v0.8.1 run, 2026-11-29).
       - uses: actions/download-artifact@v8
         with:
           name: OmniCoreHost-${{ env.VERSION }}-linux-x86_64.tar.gz
           path: download
+          skip-decompress: true
       - uses: actions/download-artifact@v8
         with:
           name: OmniCoreHost-${{ env.VERSION }}-macos-universal.tar.gz
           path: download
+          skip-decompress: true
       - uses: actions/download-artifact@v8
         with:
           name: OmniCoreHost-${{ env.VERSION }}-win64-setup.exe
           path: download
+          skip-decompress: true
       - uses: actions/download-artifact@v8
         with:
           name: omnicore-matlab-${{ env.VERSION }}-glnxa64.zip
           path: download
+          skip-decompress: true
       - uses: actions/download-artifact@v8
         with:
           name: omnicore-matlab-${{ env.VERSION }}-maca64.zip
           path: download
+          skip-decompress: true
       - uses: actions/download-artifact@v8
         with:
           name: omnicore-matlab-${{ env.VERSION }}-win64.zip
           path: download
+          skip-decompress: true
       - name: Collect files and write SHA256SUMS
         run: |
           mkdir dist
