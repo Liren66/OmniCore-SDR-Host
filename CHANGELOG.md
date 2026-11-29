@@ -5,7 +5,7 @@ Features added in each release. For matching firmware versions see [Firmware Com
 ## 0.8.1 (2026-11-30)
 
 - With several boards connected, `och info` without `--serial` reads every board in turn instead of failing; `--json` then prints an array. Output for one board, or with `--serial`, is unchanged.
-- Board-selection errors list the connected serials, and a mistyped serial reports `no device with serial X` instead of "device not found". This applies to the C API, SoapySDR and MATLAB too. The CLI adds a hint with the command to run next (`hint` in `--json` errors). See [Troubleshooting](docs/troubleshooting.md#several-boards-connected).
+- Board-selection errors list the connected serials, and a mistyped serial reports `no device with serial X` instead of "device not found". This applies to the C API, SoapySDR and MATLAB too. The CLI adds a hint with the command to run next (`hint` in `--json` errors). See [Troubleshooting](docs/troubleshooting.md).
 
 ## 0.8.0 (2026-11-13)
 
