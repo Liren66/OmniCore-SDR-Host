@@ -65,6 +65,18 @@ def _include(markdown, config):
     return INCLUDE.sub(repl, markdown)
 
 
+def on_config(config):
+    """Expose OCH_VERSION from och.h so the theme can drop stale sessionStorage badges."""
+    root = os.path.dirname(os.path.abspath(config["config_file_path"]))
+    header = os.path.join(root, "include", "omnicore", "och.h")
+    if os.path.isfile(header):
+        with open(header, encoding="utf-8") as f:
+            m = re.search(r'^#define\s+OCH_VERSION\s+"([^"]+)"', f.read(), re.M)
+        if m:
+            config.setdefault("extra", {})["och_version"] = "v" + m.group(1)
+    return config
+
+
 def on_page_markdown(markdown, page, config, files, **kwargs):
     markdown = _include(markdown, config)
     page_dir = posixpath.dirname(page.file.src_uri)
