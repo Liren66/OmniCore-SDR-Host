@@ -341,7 +341,7 @@ int main(int argc, char **argv) {
 
         auto args = och::stream_args(OCH_RX);
         args.format = OCH_SC16;
-        args.transfer_bytes = 65536;
+        args.transfer_bytes = 196608;
         args.start_flags = OCH_RX_TIMED; // continuous, first sample exactly at t0
         args.start_time_lo = uint32_t(t0 & 0xffffffffULL);
         args.start_time_hi = uint32_t(t0 >> 32);
@@ -378,7 +378,7 @@ int main(int argc, char **argv) {
         double norm = 1.0 / (window_sum * window_sum * average * 32768.0 * 32768.0);
 
         const Fft fft(o.fft);
-        std::vector<int16_t> buffer(32768 * 2), hop_iq(size_t(used) * 2);
+        std::vector<int16_t> buffer(65536 * 2), hop_iq(size_t(used) * 2);
         std::vector<float> re(o.fft), im(o.fft);
         std::vector<double> power(o.fft), shifted(o.fft);
         std::vector<float> row(row_bins, -200.0f), shown(row_bins, -200.0f);
@@ -391,6 +391,7 @@ int main(int argc, char **argv) {
         std::deque<TimingTrans> transitions;
 
         uint64_t expected = 0, in_hop = 0, step = 0, sweeps_done = 0, rx_gaps = 0, host_dropped = 0;
+        uint64_t epoch_t0 = t0, epoch_hop0 = 0;
         bool synced = false;
         och_hop_status hs{};
         const auto run_began = clock_type::now();
@@ -496,12 +497,22 @@ int main(int argc, char **argv) {
             apply_pending_timings();
             size_t got = 0;
             och_metadata meta{};
-            const int rc = rx.recv(buffer.data(), 32768, got, meta, 50);
+            const int rc = rx.recv(buffer.data(), 65536, got, meta, 50);
             if (rc == OCH_TIMEOUT) continue;
             och::check(rc);
             if (!got) continue;
             if (!(meta.flags & OCH_META_HAS_TIME)) throw std::runtime_error("RX block without hardware time");
-            if (meta.flags & (OCH_META_DEVICE_OVERFLOW | OCH_META_HOST_OVERFLOW)) ++rx_gaps;
+            if (meta.flags & (OCH_META_DEVICE_OVERFLOW | OCH_META_HOST_OVERFLOW)) {
+                ++rx_gaps;
+                info << "RX gap #" << rx_gaps << " at sweep " << sweeps_done << ":"
+                     << ((meta.flags & OCH_META_DEVICE_OVERFLOW)
+                                 ? " device_overflow(dropped=" + std::to_string(meta.device_dropped_samples) + ")"
+                                 : "")
+                     << ((meta.flags & OCH_META_HOST_OVERFLOW)
+                                 ? " host_overflow(dropped=" + std::to_string(meta.host_dropped_samples) + ")"
+                                 : "")
+                     << '\n';
+            }
             host_dropped += meta.host_dropped_samples;
             uint64_t t = meta.time_ticks;
             size_t i = 0;
@@ -511,7 +522,6 @@ int main(int argc, char **argv) {
                 t = t0;
             }
             if (!synced || t != expected) { // first block or after a gap: locate the hop from the time
-                uint64_t epoch_t0 = t0, epoch_hop0 = 0;
                 while (!transitions.empty() && t >= transitions.front().effective_time_ticks) {
                     const auto tr = transitions.front();
                     transitions.pop_front();
@@ -542,8 +552,10 @@ int main(int argc, char **argv) {
                     hop_iq.resize(size_t(used) * 2);
                     norm = 1.0 / (window_sum * window_sum * average * 32768.0 * 32768.0);
                     sweep_seconds = double(steps) * dwell / rate;
-                    step = tr.effective_hop_index % steps;
-                    in_hop = t - tr.effective_time_ticks;
+                    epoch_t0 = tr.effective_time_ticks;
+                    epoch_hop0 = tr.effective_hop_index;
+                    step = epoch_hop0 % steps;
+                    in_hop = t - epoch_t0;
                 }
                 if (in_hop >= guard && in_hop < guard + used) {
                     const size_t at = size_t(in_hop - guard) * 2;

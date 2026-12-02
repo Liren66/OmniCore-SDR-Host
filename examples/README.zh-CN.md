@@ -10,7 +10,7 @@
 | | [`duplex_iq8`](basic/duplex_iq8.cpp) | 8bit USB IQ 格式 2T2R 全双工，TX 独立生产者线程 |
 | [`sweep/`](sweep/) | [`sweep`](sweep/sweep.cpp) | 70 MHz–6 GHz 频谱与瀑布图，每步一次本振切频（`och_configure`） |
 | | [`hop_sweep`](sweep/hop_sweep.cpp) | 同样的扫频改用 FPGA 跳频引擎：默认每秒 10,000 跳（`16.1 ms`），可在 `50–100,000 µs` 之间设置（最高每秒 `20,000` 跳、全频段 `8.05 ms`） |
-| | [`sweep_live.py`](sweep/sweep_live.py) + [`sweep_live.html`](sweep/sweep_live.html) | 两个程序共用的实时网页，带 **Hardware hopping**（硬件跳频）开关，并支持不断流在线热切换每跳驻留 / 保护时间 |
+| | [`sweep_live.py`](sweep/sweep_live.py) + [`sweep_live.html`](sweep/sweep_live.html) + [`sweep_live.zh-CN.html`](sweep/sweep_live.zh-CN.html) | 中英文实时扫频网页（`--zh` 或 `/zh` 进入中文，`/en` 英文），支持硬件跳频对比与在线热切换 |
 | | [`sweep_plot.py`](sweep/sweep_plot.py) | 画出 `sweep` 写出的文件 |
 | [`hop/`](hop/) | [`hop_benchmark`](hop/hop_benchmark.cpp) | 硬件跳频检查：FDD 表加定时收发、缓存重载、所有通道掩码与采样率、空口单音、`20k` 跳/秒与热切换、停止后恢复 |
 | [`sync/`](sync/) | [`sync_rf_check`](sync/sync_rf_check.cpp) · [`sync_tone`](sync/sync_tone.cpp) | `och_multi_sync` 双板射频检查 |

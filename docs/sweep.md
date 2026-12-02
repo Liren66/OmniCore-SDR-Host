@@ -10,10 +10,11 @@ python3 sweep_plot.py scan --follow                     # run alongside sweep an
 
 ## Demo UI
 
-[`examples/sweep/sweep_live.py`](../examples/sweep/sweep_live.py) starts `sweep --stream` (or `hop_sweep --stream`) and serves a local web page ([`sweep_live.html`](../examples/sweep/sweep_live.html)), using only the Python standard library:
+[`examples/sweep/sweep_live.py`](../examples/sweep/sweep_live.py) starts `sweep --stream` (or `hop_sweep --stream`) and serves a local web page ([`sweep_live.html`](../examples/sweep/sweep_live.html) at `/en` and Chinese [`sweep_live.zh-CN.html`](../examples/sweep/sweep_live.zh-CN.html) at `/zh`, or launch with `--zh`), using only the Python standard library:
 
 ```bash
 python3 examples/sweep/sweep_live.py --open          # finds sweep / hop_sweep in build/; opens http://127.0.0.1:8765
+python3 examples/sweep/sweep_live.py --hop --zh --open # start with hardware hopping and Chinese UI (/zh)
 python3 examples/sweep/sweep_live.py --sweep build/examples/sweep --hop-sweep build/examples/hop_sweep --hop --open
 ```
 

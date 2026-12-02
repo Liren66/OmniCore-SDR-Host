@@ -2,6 +2,11 @@
 
 Features added in each release. For matching firmware versions see [Firmware Compatibility](docs/firmware-compatibility.md); for measured data see [Benchmarks](docs/benchmarks.md). The C ABI has been 1 throughout: new fields are always appended to the end of a struct or take over a previously reserved slot, and stay compatible with older callers through `struct_size`. New functions need a library that includes those exports.
 
+## 0.9.1 (2026-12-02)
+
+- Continuous timed RX streams (`OCH_RX_TIMED` with `num_samples == 0` and an explicit start time or `OCH_RX_NOW`) now honor `args.transfer_bytes` and `args.usb_queue_depth` instead of clamping to `16 KiB × 128` block transfers; finite timed bursts and command-driven RX streams retain `16 KiB` blocks. `hop_sweep` now uses `192 KiB` USB blocks, eliminating intermittent device-side `RX gaps` at 61.44 MSPS, preserves post-hot-switch resync epoch, and logs overflow causes.
+- Added a Chinese live sweep web UI (`examples/sweep/sweep_live.zh-CN.html`), `--zh` / `--lang zh` flags and `/zh` / `/en` routes in `examples/sweep/sweep_live.py`, and a one-click language switch link in both pages.
+
 ## 0.9.0 (2026-12-02)
 
 - Hardware frequency hopping: `och_hop_prepare`, `och_hop_arm`, `och_hop_set_timing`, `och_hop_get_timing`, `och_hop_plan_set_timing`, `och_hop_get_status`, `och_hop_stop` and the C++ `och::device::*` wrappers. The FPGA hop engine (`OC_HOP_ENGINE_AXI` v1.1) steps the RX and TX LOs on sample-exact boundaries over 70 MHz–6 GHz (100 µs–100 ms in dual-direction FDD, 50 µs–100 ms / up to 20,000 hops/s in single-direction TX/RX, default 100 µs dwell and 20 µs guard), with glitch-free live timing hot-switching without stopping streams. Requires firmware with `hop=1` (`SDK_CMD_1.3_20261202_HOP`). See [Hardware Frequency Hopping](docs/hopping.md).

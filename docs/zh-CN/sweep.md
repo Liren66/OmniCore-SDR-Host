@@ -10,10 +10,11 @@ python3 sweep_plot.py scan --follow                     # 与 sweep 同时运行
 
 ## 演示界面
 
-[`examples/sweep/sweep_live.py`](../../examples/sweep/sweep_live.py) 启动 `sweep --stream`（或 `hop_sweep --stream`），并在本机提供一个网页（[`sweep_live.html`](../../examples/sweep/sweep_live.html)），只用 Python 标准库：
+[`examples/sweep/sweep_live.py`](../../examples/sweep/sweep_live.py) 启动 `sweep --stream`（或 `hop_sweep --stream`），并在本机提供实时网页（中文 [`sweep_live.zh-CN.html`](../../examples/sweep/sweep_live.zh-CN.html) 可用 `--zh` 或访问 `/zh`，英文 [`sweep_live.html`](../../examples/sweep/sweep_live.html) 访问 `/en`，页头可一键互切），只用 Python 标准库：
 
 ```bash
 python3 examples/sweep/sweep_live.py --open          # 自动在 build/ 中找 sweep / hop_sweep；打开 http://127.0.0.1:8765
+python3 examples/sweep/sweep_live.py --hop --zh --open # 默认开启硬件跳频并打开中文页面（/zh）
 python3 examples/sweep/sweep_live.py --sweep build/examples/sweep --hop-sweep build/examples/hop_sweep --hop --open
 ```
 

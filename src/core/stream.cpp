@@ -8,7 +8,9 @@ Stream::Stream(Device *d, const och_stream_args &a)
       wire_bytes(iq_bits(d->config) == 8 ? 2 : 3), group(nchan * wire_bytes),
       ring(std::max<size_t>(2, a.host_buffer_bytes / a.transfer_bytes), a.transfer_bytes),
       rx_state(nchan * (iq_bits(d->config) == 8 ? 2 : 3)) {
-    const bool block_xfers = a.direction == OCH_RX && (a.start_flags & OCH_RX_TIMED);
+    const bool continuous_timed =
+            a.num_samples == 0 && ((a.start_flags & OCH_RX_NOW) || a.start_time_lo || a.start_time_hi);
+    const bool block_xfers = a.direction == OCH_RX && (a.start_flags & OCH_RX_TIMED) && !continuous_timed;
     xfer_bytes = block_xfers ? och::dsp::frame_block_bytes : a.transfer_bytes;
     const unsigned nslots = block_xfers ? 128u : args.usb_queue_depth;
     queue = dev->link->open_samples(a.direction == OCH_RX ? Pipe::sample_in : Pipe::sample_out, xfer_bytes, nslots);

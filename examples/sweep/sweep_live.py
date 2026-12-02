@@ -344,8 +344,9 @@ def validate(body):
     return c
 
 
-def make_handler(hub):
-    page = os.path.join(HERE, "sweep_live.html")
+def make_handler(hub, default_lang="en"):
+    page_en = os.path.join(HERE, "sweep_live.html")
+    page_zh = os.path.join(HERE, "sweep_live.zh-CN.html")
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -363,10 +364,17 @@ def make_handler(hub):
             self.wfile.write(data)
 
         def do_GET(self):
-            if self.path in ("/", "/index.html"):
-                with open(page, "rb") as f:
+            path = self.path.split("?", 1)[0]
+            if path in ("/", "/index.html", "/en", "/zh", "/zh-CN", "/zh-cn"):
+                if path == "/en" or self.path.endswith("lang=en"):
+                    target = page_en
+                elif path in ("/zh", "/zh-CN", "/zh-cn") or self.path.endswith(("lang=zh", "lang=zh-CN")):
+                    target = page_zh
+                else:
+                    target = page_zh if default_lang == "zh" and os.path.isfile(page_zh) else page_en
+                with open(target, "rb") as f:
                     self.send(200, f.read(), "text/html; charset=utf-8")
-            elif self.path == "/events":
+            elif path == "/events":
                 self.events()
             else:
                 self.send(404, '{"error":"not found"}')
@@ -433,11 +441,14 @@ def main():
     p.add_argument("--sweep", help="path to the sweep example executable")
     p.add_argument("--hop-sweep", help="path to the hop_sweep example executable")
     p.add_argument("--hop", action="store_true", help="start with hardware hopping on")
+    p.add_argument("--lang", choices=("en", "zh"), default="en", help="default UI language (en or zh)")
+    p.add_argument("--zh", action="store_true", help="open the Chinese UI by default (shortcut for --lang zh)")
     p.add_argument("--serial", help="device serial")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8765)
     p.add_argument("--open", action="store_true", help="open the page in the default browser")
     a = p.parse_args()
+    default_lang = "zh" if a.zh else a.lang
 
     # Ctrl+C and SIGTERM both shut down cleanly, so the program closes the device. A
     # shell's background job starts with SIGINT ignored: install it explicitly.
@@ -453,10 +464,11 @@ def main():
         sys.exit("sweep / hop_sweep executables not found; pass --sweep PATH and --hop-sweep PATH (built in examples/sweep)")
     hub = Hub(sweep, hop_sweep, a.serial)
     hub.config["hop"] = 1 if (a.hop and hop_sweep) or not sweep else 0
-    server = ThreadingHTTPServer((a.host, a.port), make_handler(hub))
+    server = ThreadingHTTPServer((a.host, a.port), make_handler(hub, default_lang=default_lang))
     server.daemon_threads = True
-    url = f"http://{a.host}:{a.port}/"
-    print(f"OmniCore sweep demo on {url}  (Ctrl+C to quit)", flush=True)
+    base = f"http://{a.host}:{a.port}"
+    url = f"{base}/zh" if default_lang == "zh" else f"{base}/"
+    print(f"OmniCore sweep demo: EN {base}/en  |  中文 {base}/zh  (Ctrl+C to quit)", flush=True)
     hub.start()
     if a.open:
         webbrowser.open(url)

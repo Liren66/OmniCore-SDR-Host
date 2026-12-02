@@ -22,6 +22,9 @@
   .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
   .pill.running { color: var(--good); } .pill.starting { color: var(--warn); } .pill.error { color: var(--bad); }
   #cfgline { color: var(--muted); margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lang { padding: 3px 9px; border-radius: 7px; border: 1px solid var(--line); background: var(--panel-2);
+    color: var(--muted); text-decoration: none; font-size: 12px; white-space: nowrap; }
+  .lang:hover { border-color: var(--accent); color: var(--text); }
   .switch { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 6px; border-radius: 99px; }
   .switch .track { width: 30px; height: 16px; border-radius: 99px; background: var(--line); position: relative; transition: background .15s; }
   .switch .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%;
@@ -84,6 +87,7 @@
   <span id="status" class="pill">Connecting</span>
   <button id="mode" class="switch" title="Off: one LO retune per step (sweep). On: FPGA hop engine with AD9361 fastlock (hop_sweep). Same range and FFT settings.">
     <span class="track"></span>Hardware hopping <b id="modev">OFF</b></button>
+  <a class="lang" href="/zh" title="切换为中文界面">中文</a>
   <span id="cfgline" class="num"></span>
 </header>
 
