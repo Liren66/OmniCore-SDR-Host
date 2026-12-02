@@ -6,11 +6,12 @@
 
 OCH 0.6.0 起只支持成帧 USB 传输（每个 16 KiB 块带 16 B 头和样点时间），需要 Zynq 固件 [v2026.11.07](https://github.com/Liren66/OmniCore-SDR-Firmware/releases/tag/v2026.11.07) 及以上。打开设备时若 `system_info?` 不含 `transport=framed16k`，`och_open` 返回 `OCH_UNSUPPORTED`，提示加载 FPGA `CH32H417_IP` 1.3 与 `SDK_CMD_1.1`。
 
-当前版本 OCH 0.8.1 推荐使用固件 [v2026.11.08](https://github.com/Liren66/OmniCore-SDR-Firmware/releases/tag/v2026.11.08)（Zynq `SDK_CMD_1.2_20261107_SYNC` + CH32 桥接 1.0.1）。0.7.2、0.8.0、0.8.1 没有新的固件要求：0.7.2 增加 macOS 支持并重构核心，0.8.0 增加 SoapySDR 插件与 MATLAB 工具箱，两者都只调用公开 C 接口；0.8.1 只改进多板连接时 `och info` 与选板报错。
+当前版本 OCH 0.9.0 与 0.8.1 使用相同固件。只有[硬件跳频](hopping.md)（`och_hop_*`、`hop_sweep`、`hop_benchmark`）需要带 `hop=1` 能力的固件：Zynq `SDK_CMD_1.3_20261202_HOP`，FPGA 带跳频引擎 `OC_HOP_ENGINE_AXI` 1.0，由 [OmniCore-SDR-Firmware](https://github.com/Liren66/OmniCore-SDR-Firmware) 构建；旧固件上这些调用返回 `OCH_UNSUPPORTED`。OCH 0.8.1 推荐使用固件 [v2026.11.08](https://github.com/Liren66/OmniCore-SDR-Firmware/releases/tag/v2026.11.08)（Zynq `SDK_CMD_1.2_20261107_SYNC` + CH32 桥接 1.0.1）。0.7.2、0.8.0、0.8.1 没有新的固件要求：0.7.2 增加 macOS 支持并重构核心，0.8.0 增加 SoapySDR 插件与 MATLAB 工具箱，两者都只调用公开 C 接口；0.8.1 只改进多板连接时 `och info` 与选板报错。
 
 | OCH | Zynq 固件（BOOT.bin） | FPGA `CH32H417_IP` | SDK 标识 | CH32 桥接 |
 |---|---|---|---|---|
-| **0.8.1** | 同 0.8.0 | 1.3（`0x01030001`） | `SDK_CMD_1.2_20261107_SYNC` | **1.0.1**（1.0.0 仍可用） |
+| **0.9.0** | 同 0.8.1；硬件跳频需要 `SDK_CMD_1.3_20261202_HOP`（FPGA 带 OC_HOP_ENGINE_AXI 1.0） | 1.3（`0x01030001`） | `SDK_CMD_1.2_20261107_SYNC`；跳频用 `SDK_CMD_1.3_20261202_HOP` | **1.0.1**（1.0.0 仍可用） |
+| 0.8.1 | 同 0.8.0 | 1.3（`0x01030001`） | `SDK_CMD_1.2_20261107_SYNC` | **1.0.1**（1.0.0 仍可用） |
 | 0.8.0 | 同 0.7.1，推荐 v2026.11.08 | 1.3（`0x01030001`） | `SDK_CMD_1.2_20261107_SYNC` | 1.0.1（1.0.0 仍可用） |
 | 0.7.2 | 同 0.7.1 | 1.3（`0x01030001`） | `SDK_CMD_1.2_20261107_SYNC` | 1.0.1（1.0.0 仍可用） |
 | 0.7.1 | 同 0.7.0；每次都能读到 USB-C 电流需 CH32 桥接 1.0.1（[v2026.11.08](https://github.com/Liren66/OmniCore-SDR-Firmware/releases/tag/v2026.11.08)） | 1.3（`0x01030001`） | `SDK_CMD_1.2_20261107_SYNC` | **1.0.1**（1.0.0 仍可用，USB-C 电流只在上电后第一次可读） |

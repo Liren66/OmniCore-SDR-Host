@@ -31,6 +31,20 @@ namespace och {
         return a;
     }
 
+    inline och_hop_plan default_hop_plan() {
+        och_hop_plan p{};
+        och_default_hop_plan(&p);
+        return p;
+    }
+
+    inline och_hop_timing set_hop_plan_timing(och_hop_plan &plan, uint32_t sample_rate_hz, double dwell_us,
+                                              double guard_us = 0.0) {
+        och_hop_timing t{};
+        t.struct_size = sizeof(t);
+        check(och_hop_plan_set_timing(&plan, sample_rate_hz, dwell_us, guard_us, &t));
+        return t;
+    }
+
     inline std::vector<och_device_info> find() {
         size_t count = 0;
         check(och_list(nullptr, 0, &count));
@@ -229,6 +243,44 @@ namespace och {
             if (rc == OCH_TIMEOUT) return false;
             check(rc);
             return true;
+        }
+
+        void hop_prepare(const och_hop_plan &plan, och_hop_channel *rx_dict_out = nullptr,
+                         och_hop_channel *tx_dict_out = nullptr) {
+            check(och_hop_prepare(handle_, &plan, rx_dict_out, tx_dict_out));
+        }
+
+        void hop_arm(uint64_t start_ticks, uint32_t flags = 0, uint32_t dwell_ticks = 0, uint32_t guard_ticks = 0,
+                     uint32_t spi_div = 0) {
+            check(och_hop_arm(handle_, start_ticks, flags, dwell_ticks, guard_ticks, spi_div));
+        }
+
+        och_hop_status hop_stop() {
+            och_hop_status st{};
+            st.struct_size = sizeof(st);
+            check(och_hop_stop(handle_, &st));
+            return st;
+        }
+
+        och_hop_status hop_status() const {
+            och_hop_status st{};
+            st.struct_size = sizeof(st);
+            check(och_hop_get_status(handle_, &st));
+            return st;
+        }
+
+        och_hop_timing set_hop_timing(double dwell_us, double guard_us = 0.0) {
+            och_hop_timing t{};
+            t.struct_size = sizeof(t);
+            check(och_hop_set_timing(handle_, dwell_us, guard_us, &t));
+            return t;
+        }
+
+        och_hop_timing hop_timing() const {
+            och_hop_timing t{};
+            t.struct_size = sizeof(t);
+            check(och_hop_get_timing(handle_, &t));
+            return t;
         }
     };
 

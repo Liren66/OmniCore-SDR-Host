@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="495" viewBox="0 0 1000 495" role="img" aria-labelledby="t d"><title id="t">Full-range sweep, 70 MHz – 6 GHz: LO retune versus hardware hopping</title><desc id="d">Time per sweep for the same 161-step grid: 3.1 s with OCH 0.8.1 on Windows, 0.67 s with OCH 0.9.0 LO retuning, 16.1 ms with 100 us hardware hopping, and 8.05 ms with 50 us hardware hopping</desc><defs><pattern id="pad" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#f3f2ee"/><line x1="0" y1="0" x2="0" y2="7" stroke="#d6d4cd" stroke-width="2.5"/></pattern></defs>
+<rect x="0.5" y="0.5" width="999" height="494" rx="14" fill="#fcfcfb" stroke="#e4e3df"/>
+<text x="28" y="42" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="20" font-weight="700" fill="#0b0b0b" text-anchor="start">Full-range sweep, 70 MHz – 6 GHz: LO retune versus hardware hopping</text>
+<text x="28" y="66" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#52514e" text-anchor="start">161 steps of 36.84 MHz · 61.44 MSPS · RX1 · Windows 11, USB 3.0, SDK_CMD_1.3_20261202_HOP (v1.1), 2026-12-02</text>
+<text x="28" y="98" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="11" font-weight="400" fill="#8a8984" text-anchor="start">Time per sweep for the same grid</text>
+<path d="M330,108 V340" fill="none" stroke="#e4e3df" stroke-width="1" stroke-dasharray="2 4"/>
+<path d="M480,108 V340" fill="none" stroke="#e4e3df" stroke-width="1" stroke-dasharray="2 4"/>
+<path d="M630,108 V340" fill="none" stroke="#e4e3df" stroke-width="1" stroke-dasharray="2 4"/>
+<path d="M780,108 V340" fill="none" stroke="#e4e3df" stroke-width="1" stroke-dasharray="2 4"/>
+<path d="M930,108 V340" fill="none" stroke="#e4e3df" stroke-width="1" stroke-dasharray="2 4"/>
+<text x="28" y="134" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="700" fill="#0b0b0b" text-anchor="start">LO retune, OCH 0.8.1 on Windows</text>
+<rect x="330" y="116" width="524" height="26" rx="5" fill="url(#pad)" stroke="#cfcdc6" stroke-width="1"/>
+<text x="864" y="134" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="700" fill="#52514e" text-anchor="start">3.1 s</text>
+<text x="330" y="156" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="10.5" font-weight="400" fill="#8a8984" text-anchor="start">sweep: och_configure per step; och_poll_event(0) slept ≈15 ms per step</text>
+<text x="28" y="192" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="700" fill="#0b0b0b" text-anchor="start">LO retune, OCH 0.9.0</text>
+<rect x="330" y="174" width="424" height="26" rx="5" fill="#e8f1fc" stroke="#2a78d6" stroke-width="1.4"/>
+<text x="764" y="192" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="700" fill="#2a78d6" text-anchor="start">0.67 s</text>
+<text x="330" y="214" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="10.5" font-weight="400" fill="#8a8984" text-anchor="start">sweep: retune 0.86 ms + time read 1.1 ms + capture + FFT per step</text>
+<text x="28" y="250" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="700" fill="#0b0b0b" text-anchor="start">Hopping 100 µs (default), 0.9.0</text>
+<rect x="330" y="232" width="181" height="26" rx="5" fill="#e3f6ee" stroke="#1baf7a" stroke-width="1.4"/>
+<text x="521" y="250" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="700" fill="#1baf7a" text-anchor="start">16.10 ms   ·   × 41 faster</text>
+<text x="330" y="272" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="10.5" font-weight="400" fill="#8a8984" text-anchor="start">hop_sweep: 10,000 hops/s, 20 µs guard, FFT 2048 × 2, unlocks 0, underruns 0, gaps 0</text>
+<text x="28" y="308" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="700" fill="#0b0b0b" text-anchor="start">Hopping 50 µs (20k/s), 0.9.0</text>
+<rect x="330" y="290" width="136" height="26" rx="5" fill="#e3f6ee" stroke="#1baf7a" stroke-width="1.6"/>
+<text x="476" y="308" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="700" fill="#1baf7a" text-anchor="start">8.05 ms   ·   × 83 faster (732 GHz/s)</text>
+<text x="330" y="330" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="10.5" font-weight="400" fill="#8a8984" text-anchor="start">hop_sweep: 20,000 hops/s, 20 µs guard, FFT 1024 × 1, unlocks 0, underruns 0, gaps 0</text>
+<path d="M330,344 H930" fill="none" stroke="#0b0b0b" stroke-width="1.2"/>
+<path d="M330,338 V350" fill="none" stroke="#0b0b0b" stroke-width="1.2"/>
+<text x="330" y="366" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#0b0b0b" text-anchor="middle">1 ms</text>
+<path d="M480,338 V350" fill="none" stroke="#0b0b0b" stroke-width="1.2"/>
+<text x="480" y="366" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#0b0b0b" text-anchor="middle">10 ms</text>
+<path d="M630,338 V350" fill="none" stroke="#0b0b0b" stroke-width="1.2"/>
+<text x="630" y="366" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#0b0b0b" text-anchor="middle">100 ms</text>
+<path d="M780,338 V350" fill="none" stroke="#0b0b0b" stroke-width="1.2"/>
+<text x="780" y="366" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#0b0b0b" text-anchor="middle">1 s</text>
+<path d="M930,338 V350" fill="none" stroke="#0b0b0b" stroke-width="1.2"/>
+<text x="930" y="366" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#0b0b0b" text-anchor="middle">10 s</text>
+<text x="630" y="384" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="11" font-weight="400" fill="#8a8984" text-anchor="middle">Time per full sweep (log scale)</text>
+<rect x="28" y="398" width="944" height="78" rx="8" fill="#ffffff" stroke="#e4e3df" stroke-width="1"/>
+<text x="44" y="421" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#52514e" text-anchor="start">LO retune: every step waits for a host command, the SDK retune with VCO calibration, and a device time read.</text>
+<text x="44" y="443" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#52514e" text-anchor="start">Hardware hopping: profiles calibrate once (195 ms); FPGA steps on exact sample ticks from 50 µs to 100 ms with live hot-switching.</text>
+<text x="44" y="465" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#52514e" text-anchor="start">Both: identical frequency grid and dBFS scale; sweep_live.py toggles engines and hot-switches hop dwell without restarting.</text>
+</svg>

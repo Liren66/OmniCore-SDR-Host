@@ -64,7 +64,7 @@ For the mechanism and rules, see [API: Changing parameters at runtime](api.md#ch
 | RX shows RECONFIGURED / DISCONTINUITY, or a zero signal is received | A new data segment has started; downstream should reset its demodulation / filter state. Host-side drops during reconfiguration are counted in `host_dropped_samples`, not DEVICE_OVERFLOW; when an active TX resumes, 4 transport blocks of zero IQ are inserted (`tx_padding_samples`) |
 | All streams stop after a failed reconfiguration | The core stops both directions and invalidates the configuration cache. Save `och_last_error`, end the I/O threads, destroy the streams, run `rf.reinit` successfully if needed, then configure and recreate the streams; do not loop on start with the old streams |
 | Reconfiguration takes longer than usual | Measured worst cases are about 873 ms for a bandwidth change and about 1057 ms for rewriting the TX FIR; typical values are not upper bounds |
-| A separate `och config` / `och set` cannot change a device that is streaming | The device is exclusive and there is no cross-process control service; use the C/C++ interface inside the application process. See the [reconfiguration example](../examples/reconfigure.cpp) |
+| A separate `och config` / `och set` cannot change a device that is streaming | The device is exclusive and there is no cross-process control service; use the C/C++ interface inside the application process. See the [reconfiguration example](../examples/basic/reconfigure.cpp) |
 
 ## FIR file or clock rejected
 

@@ -72,7 +72,7 @@ OCH_EVENT_RECONFIGURED（新增值 6）报告成功重配的恢复方向、间�
 
 硬件变更或恢复失败时，双方流停止，设备配置缓存失效，不自动回滚并重新发射。应用应保留错误详情，停止并等待 IO 线程退出，销毁旧流，在确认设备状态后显式 configure 并重新创建/启动流；若 SDK 报告 rollback=failed / applied=unknown，需按 FIR 说明先完成 rf.reinit。参数校验失败或租借导致的 BUSY 不属于已执行硬件事务失败。
 
-这项能力不提供跨进程控制服务：另开一个 och 进程不能修改正在接收的软件所持设备。原始 och_command 修改仍禁止在存在流对象时执行，不能用 raw 命令绕过协调接口。参见 [持续接收并改参示例](../../examples/reconfigure.cpp)。ABI 仍为 1，已有公共结构布局不变；新语义需匹配 0.3 或更新 DLL，RX correction 新增函数须匹配含这些导出的 DLL。
+这项能力不提供跨进程控制服务：另开一个 och 进程不能修改正在接收的软件所持设备。原始 och_command 修改仍禁止在存在流对象时执行，不能用 raw 命令绕过协调接口。参见 [持续接收并改参示例](../../examples/basic/reconfigure.cpp)。ABI 仍为 1，已有公共结构布局不变；新语义需匹配 0.3 或更新 DLL，RX correction 新增函数须匹配含这些导出的 DLL。
 
 ## RX 直流与 IQ 校正
 
@@ -222,3 +222,20 @@ och_command 是 SDK 原始控制入口，修改型命令只允许没有流对象
 ## 多板同步
 
 需要固件能力 `sync=1`（SDK_CMD_1.2，FPGA 带 OC_SYNC_AXI）。单板接口：`och_get_sync_status`、`och_set_sync`、`och_sync_trigger`、`och_sync_clear`、`och_mcs_step`；`och_set_time_source` 增加 `OCH_TIME_SOURCE_SYNC`；事件 `OCH_EVENT_SYNC_IN`。多板编排：`och_multi_sync(devices, n, &args, results)`，`devices[0]` 为主板，`args.mode` 为 `OCH_SYNC_CHAIN`（菊花链，无需外部参考）或 `OCH_SYNC_COMMON`（公共 10 MHz + PPS）。新结构体都带 `struct_size`，用 `och_default_sync_config` / `och_default_multi_sync_args` 初始化。流程、接线与限制见 [多板同步](multi-board-sync.md)。
+
+## 万跳高速全双工跳频
+
+需要固件能力 `hop=1`（SDK_CMD_1.3，FPGA 带 `OC_HOP_ENGINE_AXI` v1.1）。支持 70 MHz – 6 GHz 超宽带同节拍同步跳频，最高支持 1024 组 RX + 1024 组 TX 预校准频点字典与 8192 步序列；双向全双工支持 100 µs – 100 ms（最高 10,000 hops/s），单向 RX 或 TX 支持 50 µs – 100 ms（最高 20,000 hops/s），默认每跳 100 µs、等待稳定 20 µs，并支持不停流原子热切换：
+
+| 函数 | 作用 |
+|---|---|
+| `och_default_hop_plan(&plan)` | 初始化 `och_hop_plan` 默认参数（`OCH_HOP_LOOP \| TRIM_GHZ \| BLANK_TX \| LOCK_MON \| RX_EN \| TX_EN`，`spi_div=4`） |
+| `och_hop_plan_set_timing(&plan, rate_hz, dwell_us, guard_us, &applied)` | 按采样率校并换算 `dwell_us`（单向 `50..100000` µs、双向 `100..100000` µs）与 `guard_us`（`0` = 默认 20 µs，上限 1000 µs），写入 `default_dwell_ticks` / `guard_ticks` |
+| `och_hop_prepare(dev, &plan, rx_out, tx_out)` | 上传频点字典与序列（带 CRC32 校验），构建统一 MGC 表、VCO/TX Quad 校准写入 PL BRAM，并可选导出 32 B `raw[]` 用于缓存快速重载 |
+| `och_hop_arm(dev, start_ticks, flags, dwell, guard, spi_div)` | 将 SPI 与 `CTRL_IN[3:0]` 交由 PL 控制，在指定样点时刻（或 `OCH_HOP_ARM_NOW`）同节拍同步跳频 |
+| `och_hop_set_timing(dev, dwell_us, guard_us, &applied)` | 运行期不停流热切换单跳周期与等待稳定时间，在下一跳边界原子生效并返回精确的 `effective_time_ticks` 和 `effective_hop_index` |
+| `och_hop_get_timing(dev, &timing)` | 查询当前或待生效的硬件驻留/等待时间及最近一次热切换边界 |
+| `och_hop_get_status(dev, &status)` | 查询 PL 实时运行态、锁相状态（`rx_lock`/`tx_lock`）、`completed_hops`、underrun/unlock 计数及最大/最近锁定耗时（`10 ns` 分辨率） |
+| `och_hop_stop(dev, &final_stats)` | 停止硬件跳频，将 SPI 交还 PS，并恢复跳频前的 RF/增益配置 |
+
+引擎工作方式、完整示例、标志与实测结果见 [硬件跳频](hopping.md)。

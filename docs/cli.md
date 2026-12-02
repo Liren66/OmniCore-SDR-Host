@@ -27,7 +27,7 @@ Conclusions use status tags: `OK` (success / no faults), `INFO`, `WARN` (device 
    / / / / __ `__ \/ __ \/ / /   / __ \/ ___/ _ \   \__ \/ / / / /_/ /
   / /_/ / / / / / / / / / / /___/ /_/ / /  /  __/  ___/ / /_/ / _, _/
   \____/_/ /_/ /_/_/ /_/_/\____/\____/_/   \___/  /____/_____/_/ |_|
-  OmniCore Host 0.8.1  |  OmniCoreSDR control and IQ streaming  |  ABI 1
+  OmniCore Host 0.9.0  |  OmniCoreSDR control and IQ streaming  |  ABI 1
 
 ━━ DEVICE ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 

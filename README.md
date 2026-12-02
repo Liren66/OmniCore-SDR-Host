@@ -28,6 +28,7 @@ OmniCore Host (OCH) is the host-side software for **OmniCoreSDR** (AD9361 + Zynq
 - **Exact data boundaries** — every 16 KiB block carries a header and a 64-bit sample time, so dropped samples are counted exactly and gaps are marked with epochs.
 - **Hardware time** — PPS alignment, timed RX, timed TX bursts, and events stamped with sample time. [Timestamps](docs/timestamps.md)
 - **Multi-board sync** — daisy-chained or common 10 MHz + PPS, with lock checks and AD9361 multi-chip sync. [Multi-Board Sync](docs/multi-board-sync.md)
+- **Hardware frequency hopping** — 10,000 hops/s over 70 MHz–6 GHz from an FPGA table (AD9361 fastlock), RX and TX switching on sample-exact boundaries; a full 70 MHz–6 GHz sweep takes 16 ms. [Hardware Hopping](docs/hopping.md)
 - **Runtime reconfiguration** — change frequency, gain, sample rate, or FIR without destroying streams; a same-band retune takes about 4 ms. [API](docs/api.md#changing-parameters-at-runtime)
 - **Clocking** — external 10 MHz reference, independent external RX/TX LO, PPS-disciplined 40 MHz oscillator. [Reference and LO](docs/reference-lo.md) · [PPS](docs/pps.md)
 - **Works with your tools** — `och` CLI, C ABI + C++ wrapper, SoapySDR (GNU Radio, SDR++, SDRangel, Python), MATLAB and Simulink.
@@ -42,7 +43,7 @@ Download a package from [Releases](https://github.com/Liren66/OmniCore-SDR-Host/
 <details>
 <summary><b>Windows 10/11 x64</b></summary>
 
-Run `OmniCoreHost-0.8.1-win64-setup.exe`. It installs to `C:\Program Files\OmniCore Host` and adds itself to PATH, with `och.exe`, the runtime libraries, headers, MinGW/MSVC import libraries, the CMake package config, examples, documentation, and a driver helper:
+Run `OmniCoreHost-0.9.0-win64-setup.exe`. It installs to `C:\Program Files\OmniCore Host` and adds itself to PATH, with `och.exe`, the runtime libraries, headers, MinGW/MSVC import libraries, the CMake package config, examples, documentation, and a driver helper:
 
 ```powershell
 och-driver check      # check only, does not modify the system
@@ -57,10 +58,10 @@ See [Windows Installation](packaging/windows/INSTALL_WINDOWS.txt) for driver det
 <summary><b>Linux x86_64</b></summary>
 
 ```bash
-tar -xzf OmniCoreHost-0.8.1-linux-x86_64.tar.gz
-sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-linux /opt/omnicore/0.8.1
-sudo ln -sfn /opt/omnicore/0.8.1/bin/och /usr/local/bin/och
-sudo install -m 0644 /opt/omnicore/0.8.1/share/omnicore/60-omnicore.rules /etc/udev/rules.d/
+tar -xzf OmniCoreHost-0.9.0-linux-x86_64.tar.gz
+sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-linux /opt/omnicore/0.9.0
+sudo ln -sfn /opt/omnicore/0.9.0/bin/och /usr/local/bin/och
+sudo install -m 0644 /opt/omnicore/0.9.0/share/omnicore/60-omnicore.rules /etc/udev/rules.d/
 sudo udevadm control --reload-rules
 ```
 
@@ -74,10 +75,10 @@ Needs the system `libusb-1.0-0`. See [Installing on Linux and macOS](docs/instal
 No driver or Homebrew needed (libusb is statically linked):
 
 ```bash
-tar -xzf OmniCoreHost-0.8.1-macos-universal.tar.gz
+tar -xzf OmniCoreHost-0.9.0-macos-universal.tar.gz
 xattr -dr com.apple.quarantine OmniCoreHost-macos   # Gatekeeper quarantines browser downloads
-sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-macos /opt/omnicore/0.8.1
-sudo ln -sfn /opt/omnicore/0.8.1/bin/och /usr/local/bin/och
+sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-macos /opt/omnicore/0.9.0
+sudo ln -sfn /opt/omnicore/0.9.0/bin/och /usr/local/bin/och
 ```
 
 </details>
@@ -235,7 +236,7 @@ och_send_burst(tx, samples, n, &md, &accepted, 1000);   // transmit at sample ti
 
 </details>
 
-Examples: [receive](examples/receive.cpp) · [transmit](examples/transmit.cpp) · [runtime reconfiguration](examples/reconfigure.cpp) · [8-bit full duplex](examples/duplex_iq8.cpp) · [sweep waterfall and live demo](docs/sweep.md). See the [API Reference](docs/api.md), [Architecture](docs/architecture.md), and [Building from Source](docs/development.md).
+Examples: [receive](examples/basic/receive.cpp) · [transmit](examples/basic/transmit.cpp) · [runtime reconfiguration](examples/basic/reconfigure.cpp) · [8-bit full duplex](examples/basic/duplex_iq8.cpp) · [sweep waterfall and live demo, with a hardware-hopping switch](docs/sweep.md) · [hopping benchmark](examples/hop/hop_benchmark.cpp) · [all examples](examples/README.md). See the [API Reference](docs/api.md), [Architecture](docs/architecture.md), and [Building from Source](docs/development.md).
 
 ## GNU Radio and SoapySDR
 
@@ -269,7 +270,7 @@ The full documentation is at **<https://liren66.github.io/OmniCore-SDR-Host/>** 
 | Getting started | Features | Integrations | Reference |
 |---|---|---|---|
 | [Installation](docs/install.md) | [Hardware Timestamps](docs/timestamps.md) | [C/C++ API](docs/api.md) | [Command Catalog](docs/commands.md) |
-| [CLI Reference](docs/cli.md) | [Multi-Board Sync](docs/multi-board-sync.md) | [SoapySDR Plugin](docs/soapy.md) | [Device Protocol](docs/protocol.md) |
+| [CLI Reference](docs/cli.md) | [Multi-Board Sync](docs/multi-board-sync.md) · [Hardware Hopping](docs/hopping.md) | [SoapySDR Plugin](docs/soapy.md) | [Device Protocol](docs/protocol.md) |
 | [Troubleshooting](docs/troubleshooting.md) | [Sweep Waterfall](docs/sweep.md) | [MATLAB Toolbox](docs/matlab.md) | [Architecture](docs/architecture.md) |
 | [Bridge Firmware Update](docs/firmware-update.md) | [8-bit USB IQ](docs/iq8.md) · [FIR and Clocks](docs/fir.md) | [Windows Installation](packaging/windows/INSTALL_WINDOWS.txt) | [Benchmarks](docs/benchmarks.md) |
 | [Firmware Compatibility](docs/firmware-compatibility.md) | [Reference and LO](docs/reference-lo.md) · [PPS](docs/pps.md) | [Building from Source](docs/development.md) | [Board Control](docs/board-control.md) · [Changelog](CHANGELOG.md) |

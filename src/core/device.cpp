@@ -25,7 +25,12 @@ void och::core::fill_info(och_device_info &info, const DeviceId &d) {
     info.rx_channels = info.tx_channels = 2;
     info.max_sample_rate = 61440000;
 }
-Device::~Device() { control.stop(); }
+Device::~Device() {
+    if (hop_active) try {
+            command("hop_stop!", 3000);
+        } catch (...) {}
+    control.stop();
+}
 void Device::open(const DeviceId &d) {
     fill_info(info, d);
     const auto lock = owner.acquire(info.serial);
@@ -57,6 +62,8 @@ void Device::attach(std::unique_ptr<Link> opened) {
     capabilities = s;
     info.hardware_timestamps = supports_capability("hw_time") ? 1 : 0;
     command("usb_stop!");
+    if (supports_capability("hop")) command("hop_stop!", 3000);
+    hop_active = false;
     rx_on = tx_on = false;
     config = default_config();
     reset_transport();
@@ -109,7 +116,11 @@ void EventQueue::push(och_event e) {
 }
 bool EventQueue::pop(och_event &out, uint32_t timeout_ms) {
     std::unique_lock<std::mutex> lock(mutex);
-    if (!cv.wait_for(lock, std::chrono::milliseconds(timeout_ms), [&] { return !queue.empty(); })) return false;
+    // A zero timeout must not reach wait_for: with MinGW (winpthreads) even a 0 ms wait sleeps
+    // one Windows timer tick (about 15 ms), which made polling loops crawl.
+    if (queue.empty() && (!timeout_ms || !cv.wait_for(lock, std::chrono::milliseconds(timeout_ms),
+                                                      [&] { return !queue.empty(); })))
+        return false;
     out = queue.front();
     queue.pop_front();
     return true;

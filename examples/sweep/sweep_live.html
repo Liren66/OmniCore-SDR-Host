@@ -22,6 +22,16 @@
   .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
   .pill.running { color: var(--good); } .pill.starting { color: var(--warn); } .pill.error { color: var(--bad); }
   #cfgline { color: var(--muted); margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .switch { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px 4px 6px; border-radius: 99px; }
+  .switch .track { width: 30px; height: 16px; border-radius: 99px; background: var(--line); position: relative; transition: background .15s; }
+  .switch .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%;
+    background: var(--muted); transition: left .15s, background .15s; }
+  .switch.on { border-color: var(--accent-2); }
+  .switch.on .track { background: rgba(126,224,195,.35); }
+  .switch.on .track::after { left: 16px; background: var(--accent-2); }
+  .switch b { font-weight: 600; color: var(--muted); }
+  .switch.on b { color: var(--accent-2); }
+  .switch:disabled { opacity: .45; cursor: not-allowed; }
 
   .cards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; padding: 12px 18px 0; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; min-width: 0; }
@@ -72,15 +82,17 @@
 <header>
   <h1>OmniCore SDR <span>Live sweep</span></h1>
   <span id="status" class="pill">Connecting</span>
+  <button id="mode" class="switch" title="Off: one LO retune per step (sweep). On: FPGA hop engine with AD9361 fastlock (hop_sweep). Same range and FFT settings.">
+    <span class="track"></span>Hardware hopping <b id="modev">OFF</b></button>
   <span id="cfgline" class="num"></span>
 </header>
 
 <div class="cards">
   <div class="card"><div class="k">Time per sweep</div><div class="v num" id="c-sweep">—</div><div class="s num" id="c-sweep-s">&nbsp;</div></div>
   <div class="card"><div class="k">Sweep speed</div><div class="v num" id="c-speed">—</div><div class="s num" id="c-speed-s">&nbsp;</div></div>
-  <div class="card"><div class="k">Retune · same band (median)</div><div class="v num" id="c-retune">—</div><div class="s num" id="c-retune-s">&nbsp;</div></div>
-  <div class="card"><div class="k">Retune · across gain tables (median)</div><div class="v num" id="c-table">—</div><div class="s num" id="c-table-s">&nbsp;</div></div>
-  <div class="card"><div class="k">Total per step (median)</div><div class="v num" id="c-step">—</div><div class="s num" id="c-step-s">&nbsp;</div></div>
+  <div class="card"><div class="k" id="k-retune">Retune · same band (median)</div><div class="v num" id="c-retune">—</div><div class="s num" id="c-retune-s">&nbsp;</div></div>
+  <div class="card"><div class="k" id="k-table">Retune · across gain tables (median)</div><div class="v num" id="c-table">—</div><div class="s num" id="c-table-s">&nbsp;</div></div>
+  <div class="card"><div class="k" id="k-step">Total per step (median)</div><div class="v num" id="c-step">—</div><div class="s num" id="c-step-s">&nbsp;</div></div>
   <div class="card"><div class="k">Data integrity</div><div class="v num" id="c-ok">—</div><div class="s num" id="c-ok-s">&nbsp;</div></div>
 </div>
 
@@ -97,10 +109,16 @@
       <div class="row"><label>Gain <span id="gainv" class="num"></span></label><input id="gain" type="range" min="0" max="70" step="1"></div>
       <div class="row"><label>Kept per step</label>
         <select id="usable"><option value="0.5">50%</option><option value="0.6">60%</option><option value="0.75">75%</option><option value="0.85">85%</option></select></div>
-      <div class="row"><label>Averages</label>
+      <div class="row" id="row-average"><label>Averages</label>
         <select id="average"><option>4</option><option>8</option><option>16</option><option>32</option></select></div>
+      <div class="row" id="row-dwell" style="display:none"><label>Dwell / Guard</label>
+        <div>
+          <div class="pair"><input id="dwell" type="number" min="50" max="100000" step="10" title="Hop dwell (µs): 50..100000"><input id="guard" type="number" min="5" max="1000" step="1" title="PLL settle guard (µs): 5..1000"></div>
+          <div class="presets" id="dwell-presets" style="margin-top:4px"></div>
+        </div>
+      </div>
       <div class="actions"><button class="primary" id="apply">Apply</button><button id="toggle">Stop</button></div>
-      <p class="hint">Drag a box on the spectrum or waterfall to zoom the sweep; double-click to return to the full range.</p>
+      <p class="hint">Drag a box on the spectrum or waterfall to zoom the sweep; double-click to return to the full range. <b>Hardware hopping</b> (top) runs the same range with the FPGA hop engine instead of one LO retune per step.</p>
     </section>
     <section class="box">
       <h2>Display</h2>
@@ -110,7 +128,7 @@
       <label class="check"><input type="checkbox" id="hold" checked> Max hold <button id="clear" style="margin-left:auto;padding:2px 8px">Clear</button></label>
     </section>
     <section class="box">
-      <h2>Retune time distribution (last 5 sweeps)</h2>
+      <h2 id="hist-title">Retune time distribution (last 5 sweeps)</h2>
       <canvas id="hist"></canvas>
     </section>
     <section class="box">
@@ -140,7 +158,7 @@
     ["2.4G ISM", 2390, 2500], ["5G WiFi", 5150, 5850], ["L band", 1000, 2000],
   ];
   const S = { meta: null, rows: [], hold: null, lo: -100, hi: -40, cursor: null, sel: null, hover: null,
-              running: false, stats: null };
+              running: false, stats: null, hop: 0, available: { retune: true, hop: true } };
 
   // ---------- colour map ----------
   const STOPS = [[0, [8, 10, 22]], [0.22, [26, 38, 104]], [0.42, [28, 104, 178]], [0.6, [32, 182, 164]],
@@ -309,22 +327,46 @@
   function setCard(id, value, unit, sub) {
     $(id).innerHTML = value + (unit ? `<small>${unit}</small>` : ""); $(id + "-s").textContent = sub || " ";
   }
+  function fmtSec(s) { return s >= 1 ? s.toFixed(2) + " s" : (s * 1e3).toFixed(s >= 0.1 ? 0 : 1) + " ms"; }
   function showStats(s) {
     S.stats = s;
-    setCard("c-sweep", s.seconds >= 1 ? s.seconds.toFixed(2) : (s.seconds * 1e3).toFixed(1), s.seconds >= 1 ? "s" : "ms",
-            `sweep ${s.sweeps} · ${s.steps} steps`);
+    const hop = s.mode === "hop";
+    const c = s.compare || {};
+    let cmp = `sweep ${s.sweeps} · ${s.steps} steps`;
+    if (c.retune && c.hop) cmp = `LO retune ${fmtSec(c.retune)} · hopping ${fmtSec(c.hop)} · ×${(c.retune / c.hop).toFixed(0)} faster`;
+    else if (c.retune || c.hop) cmp += ` · switch Hardware hopping ${hop ? "off" : "on"} to compare`;
+    setCard("c-sweep", s.seconds >= 1 ? s.seconds.toFixed(2) : (s.seconds * 1e3).toFixed(1), s.seconds >= 1 ? "s" : "ms", cmp);
     if (s.steps > 1)
-      setCard("c-speed", s.ghz_per_second >= 1 ? s.ghz_per_second.toFixed(2) : (s.ghz_per_second * 1e3).toFixed(0),
-              s.ghz_per_second >= 1 ? "GHz/s" : "MHz/s", `${s.steps_per_second.toFixed(0)} steps/s`);
+      setCard("c-speed", s.ghz_per_second >= 1 ? s.ghz_per_second.toFixed(s.ghz_per_second >= 100 ? 0 : 2) : (s.ghz_per_second * 1e3).toFixed(0),
+              s.ghz_per_second >= 1 ? "GHz/s" : "MHz/s",
+              hop ? `${s.steps_per_second.toFixed(0)} hops/s · ${s.sweeps_per_second.toFixed(1)} sweeps/s` : `${s.steps_per_second.toFixed(0)} steps/s`);
     else // the range fits one step: a fixed-tuned receiver, nothing is swept
       setCard("c-speed", "Fixed tuning", "", `${(1 / s.seconds).toFixed(0)} spectra/s`);
-    setCard("c-retune", s.retune_ms ? s.retune_ms.toFixed(2) : "—", s.retune_ms ? "ms" : "", s.steps > 1 ? `theoretical max ${(1e3 / s.retune_ms).toFixed(0)} retunes/s` : "single step, no retuning");
-    setCard("c-table", s.retune_gain_table_ms ? s.retune_gain_table_ms.toFixed(1) : "—", s.retune_gain_table_ms ? "ms" : "",
-            s.gain_table_steps ? `${s.gain_table_steps} steps this sweep (1.3 / 4 GHz)` : "no gain-table crossing this sweep");
-    setCard("c-step", s.step_ms.toFixed(2), "ms", `of which capture ${s.capture_ms.toFixed(2)} ms`);
-    const bad = s.rx_gaps + s.restarts + (s.host_dropped ? 1 : 0);
-    $("c-ok").style.color = bad ? "var(--bad)" : "var(--good)";
-    setCard("c-ok", bad ? "Gaps" : "No gaps", "", `RX gaps ${s.rx_gaps} · dropped ${s.host_dropped} · re-captures ${s.restarts}`);
+    if (hop) {
+      $("k-retune").textContent = "Hop settling (guard)";
+      $("k-table").textContent = "Fastlock calibration (once)";
+      $("k-step").textContent = "Time per hop";
+      setCard("c-retune", (s.retune_ms * 1e3).toFixed(0), "µs", "skipped at the start of every hop");
+      setCard("c-table", s.retune_gain_table_ms.toFixed(0), "ms", `${s.steps} profiles stored in FPGA block RAM`);
+      setCard("c-step", (s.step_ms * 1e3).toFixed(0), "µs", `of which capture ${(s.capture_ms * 1e3).toFixed(0)} µs`);
+      const bad = s.rx_gaps + (s.host_dropped ? 1 : 0) + s.rx_unlocks + s.underruns;
+      $("c-ok").style.color = bad ? "var(--bad)" : "var(--good)";
+      setCard("c-ok", bad ? "Faults" : "No gaps", "",
+              `hops ${s.completed_hops.toLocaleString("en-US")} · unlocks ${s.rx_unlocks} · underruns ${s.underruns} · RX gaps ${s.rx_gaps}`);
+      $("hist-title").textContent = `Retune / hop time (LO retune ≈ 5 ms, hop ${(s.step_ms).toFixed(2)} ms)`;
+    } else {
+      $("k-retune").textContent = "Retune · same band (median)";
+      $("k-table").textContent = "Retune · across gain tables (median)";
+      $("k-step").textContent = "Total per step (median)";
+      setCard("c-retune", s.retune_ms ? s.retune_ms.toFixed(2) : "—", s.retune_ms ? "ms" : "", s.steps > 1 ? `theoretical max ${(1e3 / s.retune_ms).toFixed(0)} retunes/s` : "single step, no retuning");
+      setCard("c-table", s.retune_gain_table_ms ? s.retune_gain_table_ms.toFixed(1) : "—", s.retune_gain_table_ms ? "ms" : "",
+              s.gain_table_steps ? `${s.gain_table_steps} steps this sweep (1.3 / 4 GHz)` : "no gain-table crossing this sweep");
+      setCard("c-step", s.step_ms.toFixed(2), "ms", `of which capture ${s.capture_ms.toFixed(2)} ms`);
+      const bad = s.rx_gaps + s.restarts + (s.host_dropped ? 1 : 0);
+      $("c-ok").style.color = bad ? "var(--bad)" : "var(--good)";
+      setCard("c-ok", bad ? "Gaps" : "No gaps", "", `RX gaps ${s.rx_gaps} · dropped ${s.host_dropped} · re-captures ${s.restarts}`);
+      $("hist-title").textContent = "Retune time distribution (last 5 sweeps)";
+    }
     drawHist(s);
   }
   function drawHist(s) {
@@ -336,17 +378,23 @@
     for (let i = 0; i < n; i++) {
       if (!s.hist_counts[i]) continue;
       const h = Math.max(2 * d, Math.sqrt(s.hist_counts[i] / max) * (base - 4 * d)); // sqrt: rare slow retunes stay visible
-      g.fillStyle = e[i] >= 10 ? "#ffb547" : "#4cc2ff";
+      g.fillStyle = s.mode === "hop" ? "#7ee0c3" : e[i] >= 10 ? "#ffb547" : "#4cc2ff";
       g.fillRect(lx(e[i]) + 1, base - h, Math.max(1, lx(e[i + 1]) - lx(e[i]) - 2), h);
     }
     g.font = `${10 * d}px system-ui`; g.fillStyle = "#8a93a6"; g.textAlign = "center";
-    for (const t of [1, 3, 10, 30, 100]) { const x = lx(t); g.fillRect(x, base, 1, 3 * d); g.fillText(`${t} ms`, Math.min(W - 14 * d, Math.max(14 * d, x)), H - 3 * d); }
+    for (const t of [0.1, 1, 10, 100]) { const x = lx(t); g.fillRect(x, base, 1, 3 * d); g.fillText(`${t} ms`, Math.min(W - 14 * d, Math.max(14 * d, x)), H - 3 * d); }
   }
 
   // ---------- controls ----------
   for (const [name, a, b] of PRESETS) {
     const btn = document.createElement("button"); btn.textContent = name; btn.onclick = () => zoomTo(a * 1e6, b * 1e6);
     $("presets").appendChild(btn);
+  }
+  for (const [label, us] of [["50 µs", 50], ["100 µs", 100], ["200 µs", 200], ["500 µs", 500], ["1 ms", 1000], ["10 ms", 10000]]) {
+    const btn = document.createElement("button"); btn.textContent = label;
+    btn.title = "Switch hop dwell immediately without interrupting streaming";
+    btn.onclick = () => { $("dwell").value = String(us); apply(); };
+    $("dwell-presets").appendChild(btn);
   }
   $("gain").oninput = () => $("gainv").textContent = $("gain").value + " dB";
   $("auto").onchange = () => { if ($("auto").checked && S.rows.length) autoLevels(S.rows[S.rows.length - 1]); rebuildWaterfall(); dirty = true; };
@@ -357,16 +405,30 @@
   $("clear").onclick = e => { e.preventDefault(); S.hold = null; dirty = true; };
   $("apply").onclick = () => apply();
   $("toggle").onclick = () => post(S.running ? "/stop" : "/start", {});
+  $("mode").onclick = () => { S.hop = S.hop ? 0 : 1; showMode(); apply(); };
 
+  function showMode() {
+    $("mode").classList.toggle("on", !!S.hop); $("modev").textContent = S.hop ? "ON" : "OFF";
+    $("mode").disabled = !(S.available.retune && S.available.hop);
+    $("row-average").style.display = S.hop ? "none" : ""; $("row-dwell").style.display = S.hop ? "" : "none";
+  }
   function readForm() {
     return { start: +$("start").value * 1e6, stop: +$("stop").value * 1e6, rate: +$("rate").value,
-             gain: +$("gain").value, usable: +$("usable").value, average: +$("average").value };
+             gain: +$("gain").value, usable: +$("usable").value, average: +$("average").value,
+             dwell_us: +$("dwell").value, guard_us: +$("guard").value, hop: S.hop };
+  }
+  function updateCfgLine(c) {
+    const tail = S.hop ? `hopping ${+(+c.dwell_us).toFixed(2)} µs/hop (guard ${+(+(c.guard_us ?? 20)).toFixed(1)} µs)` : `avg ${c.average}`;
+    $("cfgline").textContent = `${fmtHz(c.start)} – ${fmtHz(c.stop)} · ${(c.rate / 1e6).toFixed(2)} MSPS · gain ${c.gain} dB · kept ${Math.round(c.usable * 100)}% · ${tail}`;
   }
   function fillForm(c) {
     $("start").value = +(c.start / 1e6).toFixed(3); $("stop").value = +(c.stop / 1e6).toFixed(3);
     $("rate").value = String(Math.round(c.rate)); $("gain").value = c.gain; $("gainv").textContent = c.gain + " dB";
     $("usable").value = String(c.usable); $("average").value = String(c.average);
-    $("cfgline").textContent = `${fmtHz(c.start)} – ${fmtHz(c.stop)} · ${(c.rate / 1e6).toFixed(2)} MSPS · gain ${c.gain} dB · kept ${Math.round(c.usable * 100)}% · avg ${c.average}`;
+    $("dwell").value = String(+(c.dwell_us).toFixed(2));
+    $("guard").value = String(+(c.guard_us ?? 20).toFixed(2));
+    S.hop = c.hop ? 1 : 0; if (c.available) S.available = c.available; showMode();
+    updateCfgLine(c);
   }
   function zoomTo(a, b) {
     a = Math.max(70e6, a); b = Math.min(6e9, b); if (b - a < 1e6) b = a + 1e6;
@@ -429,6 +491,14 @@
         case "config": fillForm(m); break;
         case "status": setStatus(m); break;
         case "meta": S.meta = m; S.rows = []; S.hold = null; rebuildWaterfall(); dirty = true; break;
+        case "timing":
+          if (S.meta) {
+            S.meta.dwell_us = m.dwell_us; S.meta.guard_us = m.guard_us;
+            S.meta.hops_per_second = m.hops_per_second; S.meta.sweep_seconds = m.sweep_seconds;
+            S.meta.average = m.average;
+          }
+          updateCfgLine({ ...readForm(), dwell_us: m.dwell_us, guard_us: m.guard_us });
+          break;
         case "progress": S.cursor = m.frequency; dirty = true; break;
         case "row": {
           const db = Float32Array.from(m.db);

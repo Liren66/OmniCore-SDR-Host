@@ -1,6 +1,6 @@
 # 扫频瀑布图示例
 
-[`examples/sweep.cpp`](../../examples/sweep.cpp) 在一条持续运行的 RX 流上逐步切换 RX LO，把每一步的 FFT 拼成整段频谱（每遍扫描一行瀑布图），并记录每次切频的耗时。[`examples/sweep_plot.py`](../../examples/sweep_plot.py) 负责画图。
+[`examples/sweep/sweep.cpp`](../../examples/sweep/sweep.cpp) 在一条持续运行的 RX 流上逐步切换 RX LO，把每一步的 FFT 拼成整段频谱（每遍扫描一行瀑布图），并记录每次切频的耗时。[`examples/sweep/sweep_plot.py`](../../examples/sweep/sweep_plot.py) 负责画图。[`examples/sweep/hop_sweep.cpp`](../../examples/sweep/hop_sweep.cpp) 用 FPGA 跳频引擎代替切频，扫同样的网格，见 [硬件跳频模式](#硬件跳频模式)。
 
 ```bash
 sweep --start 70M --stop 6G --sweeps 20 --out scan      # 全频段 20 遍
@@ -10,12 +10,16 @@ python3 sweep_plot.py scan --follow                     # 与 sweep 同时运行
 
 ## 演示界面
 
-[`examples/sweep_live.py`](../../examples/sweep_live.py) 启动 `sweep --stream`，并在本机提供一个网页（[`sweep_live.html`](../../examples/sweep_live.html)），只用 Python 标准库：
+[`examples/sweep/sweep_live.py`](../../examples/sweep/sweep_live.py) 启动 `sweep --stream`（或 `hop_sweep --stream`），并在本机提供一个网页（[`sweep_live.html`](../../examples/sweep/sweep_live.html)），只用 Python 标准库：
 
 ```bash
-python3 examples/sweep_live.py --sweep build/examples/sweep --open   # 打开 http://127.0.0.1:8765
+python3 examples/sweep/sweep_live.py --open          # 自动在 build/ 中找 sweep / hop_sweep；打开 http://127.0.0.1:8765
+python3 examples/sweep/sweep_live.py --sweep build/examples/sweep --hop-sweep build/examples/hop_sweep --hop --open
 ```
 
+![实时扫频网页：50 µs 硬件跳频实测（全频段 8.1 ms 对比 623 ms 本振切换）](images/sweep-live-hop.png)
+
+- **硬件跳频开关**（页头 “Hardware hopping”）：关闭时运行 `sweep`（每步一次本振切频），打开时运行 `hop_sweep`（FPGA 跳频引擎），范围、采样率、增益与保留比例不变；“Averages” 换成每跳驻留 / 保护时间（`50..100000 µs`，含 50 µs 至 10 ms 快捷按钮），点击即可在下一跳边界不停流热切换，无需重启或清空瀑布图。页面会记住同一范围下两种方式最近一次的每遍耗时，切换一次之后，每遍耗时卡片同时显示两者和倍数。找不到其中一个程序时开关变灰。
 - **顶部卡片**（界面为英文）：每遍耗时、扫描速度（GHz/s、步/秒）、同频段切频中位数（并换算成理论上限次数/秒）、跨增益表切频、每步总耗时、数据完整性（RX 间断、丢样、重采）。
 - **频谱**：实时曲线和最大保持（橙色），淡蓝色光带标出当前 LO 正在扫的那一段，虚线是 1.3 / 4 GHz 增益表分界。鼠标悬停读出频率和电平。
 - **瀑布图**：最近 150 遍，自动色阶，也可以手动调。
@@ -38,6 +42,33 @@ python3 examples/sweep_live.py --sweep build/examples/sweep --open   # 打开 ht
 4. 只使用时间戳不早于 `after + --guard-us`（默认 50 µs，用来覆盖 AD9361 数字滤波器的延迟）的样本，与 USB 队列深度无关。
 
 `after - before` 是用样点时间量出的切频区间上限，其中包含两次命令往返。`--no-bracket` 跳过第一次时间读取，每步约省 1.8 ms，但这样就没有区间和功率轨迹。
+
+## 硬件跳频模式
+
+[`examples/sweep/hop_sweep.cpp`](../../examples/sweep/hop_sweep.cpp) 与 `sweep` 使用相同的频率网格、FFT、直流抹平和 dBFS 刻度，但把每一步一次性装入 [FPGA 跳频引擎](hopping.md)，由它按样点节拍切换本振：默认每步 100 µs（每秒 10,000 跳），可设 50 µs（每秒 20,000 跳）至 100 ms，而不是每步一条主机命令。定时 RX 流从第一跳开始，每个样点按时间戳归入所属的跳；每跳前 `--guard-us`（默认 20 µs）跳过等待稳定，其余样点做 FFT 平均。需要带 `hop=1` 的固件。
+
+```bash
+hop_sweep --start 70M --stop 6G --sweeps 100                 # 100 µs/跳（约 16.1 ms/遍）
+hop_sweep --start 70M --stop 6G --dwell-us 50 --sweeps 200   # 50 µs/跳（20,000 跳/秒，约 8.05 ms/遍）
+hop_sweep --stream --sweeps 0                                # 给 sweep_live.py 的 JSON 行；标准输入支持 "timing 50 20" 热切换或 "quit"
+```
+
+选项与 `sweep` 相同（`--start`、`--stop`、`--rate`、`--bandwidth`、`--usable`、`--fft` 默认自动适配、`--gain`、`--dc-bins`、`--serial`），另有 `--dwell-us`（`50..100000`，默认 100）、`--guard-us`（`1..1000`，默认 20）、`--spi-div`（默认 4）和 `--max-fps`（`--stream` 每秒输出行数，默认 25）。一遍全频段比屏幕刷新还快，所以 `--stream` 每一行是上一行以来所有遍的最大保持，短突发不会丢。`--stream` 在标准输入收到 `timing <dwell_us> [guard_us]` 时实时热切换跳速，收到 `quit` 或结束时干净停止；退出前总会停止跳频引擎。
+
+![全频段扫频：本振切频与硬件跳频](images/zh-CN/sweep-hop.svg)
+
+### 实测（2026-12-02）
+
+Windows 11，USB 3.0，Zynq `SDK_CMD_1.3_20261202_HOP`，CH32 桥接 1.0.1；70 MHz–6 GHz，61.44 MSPS，FFT 2048，保留 60%（161 步，步进 36.84 MHz），RX1，增益 30 dB。
+
+| 方式 | 每步 | 每遍 | 数据完整性 |
+|---|---:|---:|---|
+| `sweep --no-bracket`，OCH 0.8.1 | 3.6 ms + `och_poll_event` 中约 15 ms | 3.1 s | RX 间断 0（10 遍） |
+| `sweep --no-bracket`，OCH 0.9.0 | 2.36 ms（切频 0.86 ms） | 0.67 s（实时网页中 0.58 s） | RX 间断 0（10 遍） |
+| **`hop_sweep`（默认 100 µs）**，OCH 0.9.0 | **100 µs**（保护 20 µs） | **16.10 ms** | 16,111 跳（100 遍）：失锁 0、underrun 0、RX 间断 0 |
+| **`hop_sweep --dwell-us 50`（20k hops/s）**，OCH 0.9.0 | **50 µs**（保护 20 µs） | **8.05 ms** | 32,217 跳（200 遍）：失锁 0、underrun 0、RX 间断 0；网页 `sweep_live.py` 内 `100 -> 50 -> 500 -> 1000 -> 50 µs` 热切换保持进程 PID 不变、0 间断 |
+
+在 Windows 上，OCH 0.8.1 的 `och_poll_event(dev, &e, 0)` 即使队列为空也会睡一个系统时钟周期（约 15 ms）；`sweep` 每步轮询一次，每遍因此多出约 2.4 s。0.9.0 改为立即返回。161 个配置的校准每次启动约需 195 ms。在这个速率下瓶颈已不在跳频引擎：61.44 MSPS 的单路 RX1 流承载全部样点，主机每秒要算 20,000 次 2048 点 FFT。
 
 ## 输出文件
 
@@ -91,6 +122,6 @@ macOS，USB 3.0，Zynq `SDK_CMD_1.2_20261107_SYNC`，CH32 桥接 1.0.1；70 MHz�
 ## 读结果时注意
 
 - `gain_table=1` 的步跨越了 1.3 GHz / 4 GHz（或在其 ±1 MHz 内），SDK 要重写增益表，耗时约 25 ms；每遍的第一步从 6 GHz 跳回起点，也属于这一类。直方图把它们单独列出。
-- 每步耗时 = 切频 + 两次时间读取 + 采集（默认 2048 × 16 = 32768 个样点 ≈ 0.53 ms）+ FFT。目前单步瓶颈在固件执行 `rx_lo_freq=`（AD9361 驱动每次切频都重新校准 VCO 并等待锁定）。要做到每秒上万次跳频，需要固件支持 AD9361 fastlock 和设备端定时跳频，当前固件尚未提供。
+- 每步耗时 = 切频 + 两次时间读取 + 采集（默认 2048 × 16 = 32768 个样点 ≈ 0.53 ms）+ FFT。目前单步瓶颈在固件执行 `rx_lo_freq=`（AD9361 驱动每次切频都重新校准 VCO 并等待锁定）。固件 `SDK_CMD_1.3_20261202_HOP` 增加了 AD9361 fastlock 与设备端定时跳频（每秒 10,000 跳），`hop_sweep` 用的就是它，见下文。
 - `restarts` 非零表示某一步采集过程中出现了时间不连续（溢出或丢样），该步已从头重新采集；`summary` 里的 `rx_gaps`、`host_dropped_samples`、`device_overflows` 应为 0。
 - 宽带扫描时，RX 直流 / IQ 跟踪环路来不及在每一步收敛，可能残留中心尖峰，可用 `--dc-bins` 调整抹平宽度。

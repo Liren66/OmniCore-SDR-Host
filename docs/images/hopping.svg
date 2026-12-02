@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="580" viewBox="0 0 1000 580" role="img" aria-labelledby="t d"><title id="t">Hardware frequency hopping: FPGA hop engine and AD9361 fastlock</title><desc id="d">The host loads a calibrated table once; the FPGA preloads the next fastlock profile during each hop and recalls it with CTRL_IN on exact sample ticks, with live boundary hot-switching</desc><defs><marker id="a-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9,5 L0,9.2 Z" fill="#52514e"/></marker><marker id="a-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0.8 L9,5 L0,9.2 Z" fill="#eb6834"/></marker><pattern id="pad" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#f3f2ee"/><line x1="0" y1="0" x2="0" y2="7" stroke="#d6d4cd" stroke-width="2.5"/></pattern></defs>
+<rect x="0.5" y="0.5" width="999" height="579" rx="14" fill="#fcfcfb" stroke="#e4e3df"/>
+<text x="28" y="42" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="20" font-weight="700" fill="#0b0b0b" text-anchor="start">Hardware frequency hopping: FPGA hop engine and AD9361 fastlock</text>
+<text x="28" y="66" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="400" fill="#52514e" text-anchor="start">Host loads once; FPGA steps on exact sample ticks (50–100,000 µs) and supports zero-gap live timing hot-switching</text>
+<text x="28" y="112" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="700" fill="#0b0b0b" text-anchor="start">Host</text>
+<text x="28" y="129" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="11" font-weight="400" fill="#8a8984" text-anchor="start">C API</text>
+<rect x="150" y="94" width="276" height="40" rx="6" fill="#e8f1fc" stroke="#2a78d6" stroke-width="1.4"/>
+<text x="288" y="111" font-family="Consolas,'Cascadia Mono','Courier New',monospace" font-size="12" font-weight="600" fill="#2a78d6" text-anchor="middle">och_hop_prepare(plan)</text>
+<text x="288" y="126" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="10.5" font-weight="400" fill="#52514e" text-anchor="middle">calibrate → 32 B/entry in block RAM (≈0.2 s)</text>
+<rect x="438" y="94" width="152" height="40" rx="6" fill="#e8f1fc" stroke="#2a78d6" stroke-width="1.4"/>
+<text x="514" y="111" font-family="Consolas,'Cascadia Mono','Courier New',monospace" font-size="12" font-weight="600" fill="#2a78d6" text-anchor="middle">och_hop_arm(t0)</text>
+<text x="514" y="126" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="10.5" font-weight="400" fill="#52514e" text-anchor="middle">SPI + CTRL_IN → FPGA</text>
+<rect x="602" y="94" width="232" height="40" rx="6" fill="#e3f6ee" stroke="#1baf7a" stroke-width="1.4"/>
+<text x="718" y="111" font-family="Consolas,'Cascadia Mono','Courier New',monospace" font-size="12" font-weight="600" fill="#1baf7a" text-anchor="middle">och_hop_set_timing(…)</text>
+<text x="718" y="126" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="10.5" font-weight="400" fill="#52514e" text-anchor="middle">live hot-switch at next hop boundary</text>
+<rect x="846" y="94" width="126" height="40" rx="6" fill="#ffffff" stroke="#cfcdc6" stroke-width="1"/>
+<text x="909" y="111" font-family="Consolas,'Cascadia Mono','Courier New',monospace" font-size="12" font-weight="600" fill="#52514e" text-anchor="middle">och_hop_stop</text>
+<text x="909" y="126" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="10.5" font-weight="400" fill="#52514e" text-anchor="middle">SPI back, RF restored</text>
+<path d="M514,134 V160 H250 V176" fill="none" stroke="#52514e" stroke-width="1.4" marker-end="url(#a-ink)"/>
+<text x="28" y="192" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="700" fill="#0b0b0b" text-anchor="start">Engine SPI</text>
+<text x="28" y="209" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="11" font-weight="400" fill="#8a8984" text-anchor="start">25 MHz, spi_div = 4</text>
+<path d="M200,198 H972" fill="none" stroke="#8a8984" stroke-width="1" stroke-dasharray="2 4"/>
+<rect x="262" y="182" width="110" height="32" rx="6" fill="#fdeee7" stroke="#eb6834" stroke-width="1.4"/>
+<text x="317" y="202" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="11.5" font-weight="600" fill="#eb6834" text-anchor="middle">preload f₁</text>
+<rect x="442" y="182" width="110" height="32" rx="6" fill="#fdeee7" stroke="#eb6834" stroke-width="1.4"/>
+<text x="497" y="202" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="11.5" font-weight="600" fill="#eb6834" text-anchor="middle">preload f₂</text>
+<rect x="622" y="182" width="110" height="32" rx="6" fill="#fdeee7" stroke="#eb6834" stroke-width="1.4"/>
+<text x="677" y="202" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="11.5" font-weight="600" fill="#eb6834" text-anchor="middle">preload f₃</text>
+<rect x="802" y="182" width="110" height="32" rx="6" fill="#fdeee7" stroke="#eb6834" stroke-width="1.4"/>
+<text x="857" y="202" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="11.5" font-weight="600" fill="#eb6834" text-anchor="middle">preload f₀</text>
+<text x="28" y="258" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="700" fill="#0b0b0b" text-anchor="start">CTRL_IN[3:1]</text>
+<text x="28" y="275" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="11" font-weight="400" fill="#8a8984" text-anchor="start">fastlock profile recall</text>
+<path d="M200,270 H972" fill="none" stroke="#8a8984" stroke-width="1"/>
+<path d="M245,270 V250 H255 V270" fill="none" stroke="#6250d6" stroke-width="2"/>
+<path d="M425,270 V250 H435 V270" fill="none" stroke="#6250d6" stroke-width="2"/>
+<path d="M605,270 V250 H615 V270" fill="none" stroke="#6250d6" stroke-width="2"/>
+<path d="M785,270 V250 H795 V270" fill="none" stroke="#6250d6" stroke-width="2"/>
+<path d="M372,214 Q400,236 424,252" fill="none" stroke="#eb6834" stroke-width="1.2" stroke-dasharray="3 3" marker-end="url(#a-orange)"/>
+<path d="M552,214 Q580,236 604,252" fill="none" stroke="#eb6834" stroke-width="1.2" stroke-dasharray="3 3" marker-end="url(#a-orange)"/>
+<path d="M732,214 Q760,236 784,252" fill="none" stroke="#eb6834" stroke-width="1.2" stroke-dasharray="3 3" marker-end="url(#a-orange)"/>
+<text x="28" y="326" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="700" fill="#0b0b0b" text-anchor="start">RX / TX LO</text>
+<text x="28" y="343" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="11" font-weight="400" fill="#8a8984" text-anchor="start">70 MHz – 6 GHz</text>
+<path d="M200,336 H250 V302 H430 V350 H610 V316 H790 V344 H972" fill="none" stroke="#2a78d6" stroke-width="2"/>
+<text x="340" y="296" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="11.5" font-weight="600" fill="#2a78d6" text-anchor="middle">f₀</text>
+<text x="520" y="366" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="11.5" font-weight="600" fill="#2a78d6" text-anchor="middle">f₁</text>
+<text x="700" y="310" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="11.5" font-weight="600" fill="#2a78d6" text-anchor="middle">f₂</text>
+<text x="880" y="360" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="11.5" font-weight="600" fill="#2a78d6" text-anchor="middle">f₃</text>
+<text x="28" y="404" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="13" font-weight="700" fill="#0b0b0b" text-anchor="start">RX samples</text>
+<text x="28" y="421" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="11" font-weight="400" fill="#8a8984" text-anchor="start">timed RX from t0</text>
+<rect x="250" y="390" width="45" height="34" rx="4" fill="url(#pad)" stroke="#cfcdc6" stroke-width="1"/>
+<rect x="297" y="390" width="131" height="34" rx="4" fill="#e3f6ee" stroke="#1baf7a" stroke-width="1.2"/>
+<rect x="430" y="390" width="45" height="34" rx="4" fill="url(#pad)" stroke="#cfcdc6" stroke-width="1"/>
+<rect x="477" y="390" width="131" height="34" rx="4" fill="#e3f6ee" stroke="#1baf7a" stroke-width="1.2"/>
+<rect x="610" y="390" width="45" height="34" rx="4" fill="url(#pad)" stroke="#cfcdc6" stroke-width="1"/>
+<rect x="657" y="390" width="131" height="34" rx="4" fill="#e3f6ee" stroke="#1baf7a" stroke-width="1.2"/>
+<rect x="790" y="390" width="45" height="34" rx="4" fill="url(#pad)" stroke="#cfcdc6" stroke-width="1"/>
+<rect x="837" y="390" width="131" height="34" rx="4" fill="#e3f6ee" stroke="#1baf7a" stroke-width="1.2"/>
+<text x="272" y="411" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="10.5" font-weight="600" fill="#8a8984" text-anchor="middle">guard</text>
+<text x="362" y="411" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="11" font-weight="600" fill="#1baf7a" text-anchor="middle">settled: FFT f₀</text>
+<text x="542" y="411" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="11" font-weight="600" fill="#1baf7a" text-anchor="middle">settled: FFT f₁</text>
+<text x="722" y="411" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="11" font-weight="600" fill="#1baf7a" text-anchor="middle">settled: FFT f₂</text>
+<text x="902" y="411" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="11" font-weight="600" fill="#1baf7a" text-anchor="middle">settled: FFT f₃</text>
+<path d="M200,456 H976" fill="none" stroke="#0b0b0b" stroke-width="1.2" marker-end="url(#a-ink)"/>
+<path d="M250,450 V462" fill="none" stroke="#0b0b0b" stroke-width="1.2"/>
+<text x="250" y="478" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="600" fill="#0b0b0b" text-anchor="middle">t0</text>
+<path d="M430,450 V462" fill="none" stroke="#0b0b0b" stroke-width="1.2"/>
+<text x="430" y="478" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#0b0b0b" text-anchor="middle">t0 + dwell</text>
+<path d="M610,450 V462" fill="none" stroke="#0b0b0b" stroke-width="1.2"/>
+<text x="610" y="478" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#0b0b0b" text-anchor="middle">t0 + 2·dwell</text>
+<path d="M790,450 V462" fill="none" stroke="#0b0b0b" stroke-width="1.2"/>
+<text x="790" y="478" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#0b0b0b" text-anchor="middle">t0 + 3·dwell</text>
+<text x="976" y="446" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="11" font-weight="400" fill="#8a8984" text-anchor="end">Sample time</text>
+<text x="410" y="446" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="11" font-weight="400" fill="#8a8984" text-anchor="middle">dwell = 50–100,000 µs (default 100 µs; guard 20 µs)</text>
+<rect x="28" y="494" width="944" height="66" rx="8" fill="#ffffff" stroke="#e4e3df" stroke-width="1"/>
+<text x="44" y="518" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#52514e" text-anchor="start">Ranges: up to 1024 RX + 1024 TX entries &amp; 8192-step table; dual-dir FDD 100 µs–100 ms (10k/s), single-dir RX/TX 50 µs–100 ms (20k/s).</text>
+<text x="44" y="540" font-family="'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="12" font-weight="400" fill="#52514e" text-anchor="start">Hot-switch (OC_HOP_ENGINE_AXI v1.1): och_hop_set_timing commits new dwell/guard on exact hop boundaries without stopping streaming.</text>
+</svg>

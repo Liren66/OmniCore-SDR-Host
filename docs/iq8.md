@@ -42,7 +42,7 @@ bench automatically picks sc8 for 8-bit and packed12 for 12-bit, and only suppor
 
 At 31.25 MSPS, 8-bit dual-channel is 125 MB/s per direction; at 30.72 MSPS it is 122.88 MB/s (245.76 MB/s both directions); at 61.44 MSPS it is 245.76 MB/s per direction (491.52 MB/s both directions). The 16 B header per block (about 0.1%) and USB protocol overhead come on top. The CLI JSON `usb_MBps` is the stream's cumulative USB bytes divided by `elapsed_seconds`, including start/stop overhead; it is not the rate over a separate steady-state window.
 
-`examples/duplex_iq8.cpp` shows dual-channel SC8 receive and dual-channel zero-IQ transmit with a separate TX producer. Changing the application args.format lets you use SC16/FC32/packed12; buffers are sized for the application format.
+`examples/basic/duplex_iq8.cpp` shows dual-channel SC8 receive and dual-channel zero-IQ transmit with a separate TX producer. Changing the application args.format lets you use SC16/FC32/packed12; buffers are sized for the application format.
 
 When using the SoapySDR plugin, put `iq_bits=8` in the device arguments (e.g. `driver=omnicore,iq_bits=8`). Both channels must then be enabled; the native format is CS8, and CS16 / CF32 can also be used. Full duplex additionally needs `rx_mask=3,tx_mask=3`. For the acceptance results of 2T2R 61.44 MSPS in GNU Radio, see [SoapySDR Plugin](soapy.md).
 

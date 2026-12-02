@@ -42,7 +42,7 @@ bench 自动为 8bit 选择 sc8，为 12bit 选择 packed12，并只支持这两
 
 31.25 MSPS 时 8bit 双通道每方向为 125 MB/s；30.72 MSPS 时为 122.88 MB/s（双向 245.76 MB/s）；61.44 MSPS 时每方向 245.76 MB/s（双向 491.52 MB/s）。每块 16 B 头（约 0.1%）及 USB 协议开销另计。CLI JSON `usb_MBps` 为该流累计 USB 字节除以 `elapsed_seconds`，含启动/停止开销；不是独立稳态窗口的速率。
 
-`examples/duplex_iq8.cpp` 展示双通道 SC8 接收和双通道零 IQ 发送，使用独立 TX producer。改变应用 args.format 可用 SC16/FC32/packed12，缓冲按应用格式尺寸分配。
+`examples/basic/duplex_iq8.cpp` 展示双通道 SC8 接收和双通道零 IQ 发送，使用独立 TX producer。改变应用 args.format 可用 SC16/FC32/packed12，缓冲按应用格式尺寸分配。
 
 通过 SoapySDR 插件使用时，在设备参数里写 `iq_bits=8`（如 `driver=omnicore,iq_bits=8`）。这时两个通道都要开，原生格式为 CS8，也可以用 CS16 / CF32。全双工还要写 `rx_mask=3,tx_mask=3`。2T2R 61.44 MSPS 在 GNU Radio 中的验收结果见 [SoapySDR 插件](soapy.md)。
 

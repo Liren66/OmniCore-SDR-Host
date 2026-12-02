@@ -129,6 +129,7 @@ nav:
       - timestamps.md
       - multi-board-sync.md
       - sweep.md
+      - hopping.md
       - iq8.md
       - fir.md
       - reference-lo.md

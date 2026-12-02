@@ -7,6 +7,9 @@ The official images used by the README and `docs/`, kept as SVG diagrams and PNG
 | `banner-light.svg` / `banner-dark.svg` | README header banner (I/Q constellation, waveform, wordmark) for light and dark GitHub themes; Chinese subtitle versions in `zh-CN/` | `README.md` / `README.zh-CN.md` |
 | `architecture.svg` | Software layers, control plane / data plane, USB link, and board components | `docs/architecture.md` |
 | `rx-boundaries.svg` | RX framed block header time, overflow GAP, epochs, and metadata records | Metadata flags in `src/core/stream.cpp` |
+| `hopping.svg` | Hop table, engine SPI preload, `CTRL_IN` fastlock recall, `och_hop_set_timing` live hot-switch, LO steps, and guard / settled samples of each hop | `docs/hopping.md`, FPGA `OC_HOP_ENGINE_AXI` v1.1 |
+| `sweep-hop.svg` | Time per full 70 MHz–6 GHz sweep: LO retune (0.8.1 and 0.9.0) versus hardware hopping (100 µs and 50 µs) | `sweep` / `hop_sweep` hardware tests on Windows 11, 2026-12-02 (OCH 0.9.0) |
+| `sweep-live-hop.png` | Live browser screenshot of `sweep_live.py` showing 70 MHz–6 GHz spectrum, waterfall, LO retune vs 50 µs hardware hopping comparison, and Dwell / Guard hot-switch controls | Real hardware capture (`OMNICORE68AA950A`, 61.44 MSPS, 50 µs / 20k hops/s), 2026-12-02 |
 | `timestamps.svg` | Timing of PPS alignment, timed RX, timed TX bursts, and events | `docs/timestamps.md`, FPGA `CH32H417_IP` 1.3 |
 | `reconfigure.svg` | Pause, apply, and resume flow for runtime reconfiguration | `docs/architecture.md` |
 | `wire-format.svg` | packed12 / signed8 byte layout, application formats, 16 KiB framed blocks | `docs/iq8.md`, codec implementation |

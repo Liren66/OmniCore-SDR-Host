@@ -98,6 +98,7 @@ namespace {
 }
 
 void Device::configure(const och_config &requested) {
+    require(!hop_active, OCH_BUSY, "stop hardware frequency hopping before reconfiguring RF");
     validate(requested);
     // A rate already mapped to its nearest accepted clock plan is unchanged.
     och_config c = requested;
@@ -134,6 +135,7 @@ void Device::configure(const och_config &requested) {
 }
 
 void Device::retune(const och_config &c) {
+    require(!hop_active, OCH_BUSY, "stop hardware frequency hopping before reconfiguring RF");
     const auto before = config;
     const auto began = now_ns();
     configured = false;
@@ -203,6 +205,7 @@ void Device::apply_config(const och_config &c) {
             require(wire_control, OCH_UNSUPPORTED, "SDK iq_format=1 is required");
             set_iq_bits(*this, 8);
         }
+        if (full && supports_capability("fir_upload")) command("fir_enable=0,0", 15000);
         uint32_t applied_rate = c.sample_rate;
         if (full || c.sample_rate != before.sample_rate) {
             if (supports_capability("clock_config"))

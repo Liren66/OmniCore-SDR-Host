@@ -16,20 +16,20 @@ On both platforms we recommend installing to `/opt/omnicore/<version>` and symli
 **Linux**:
 
 ```bash
-tar -xzf OmniCoreHost-0.8.1-linux-x86_64.tar.gz
-sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-linux /opt/omnicore/0.8.1
-sudo ln -sfn /opt/omnicore/0.8.1/bin/och /usr/local/bin/och
-sudo install -m 0644 /opt/omnicore/0.8.1/share/omnicore/60-omnicore.rules /etc/udev/rules.d/
+tar -xzf OmniCoreHost-0.9.0-linux-x86_64.tar.gz
+sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-linux /opt/omnicore/0.9.0
+sudo ln -sfn /opt/omnicore/0.9.0/bin/och /usr/local/bin/och
+sudo install -m 0644 /opt/omnicore/0.9.0/share/omnicore/60-omnicore.rules /etc/udev/rules.d/
 sudo udevadm control --reload-rules
 ```
 
 **macOS** (no driver or udev rule needed):
 
 ```bash
-tar -xzf OmniCoreHost-0.8.1-macos-universal.tar.gz
+tar -xzf OmniCoreHost-0.9.0-macos-universal.tar.gz
 xattr -dr com.apple.quarantine OmniCoreHost-macos   # Gatekeeper quarantines archives downloaded by a browser
-sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-macos /opt/omnicore/0.8.1
-sudo ln -sfn /opt/omnicore/0.8.1/bin/och /usr/local/bin/och
+sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-macos /opt/omnicore/0.9.0
+sudo ln -sfn /opt/omnicore/0.9.0/bin/och /usr/local/bin/och
 ```
 
 Then run `och version` and `och info` from any directory. The application itself does not need sudo.
@@ -49,7 +49,7 @@ The script prefers the tools in `/usr/bin`, so that an old CMake shipped with an
 ```bash
 /usr/bin/cmake -S . -B build/linux -G Ninja -DCMAKE_BUILD_TYPE=Release
 /usr/bin/cmake --build build/linux -j4
-sudo /usr/bin/cmake --install build/linux --prefix /opt/omnicore/0.8.1
+sudo /usr/bin/cmake --install build/linux --prefix /opt/omnicore/0.9.0
 ```
 
 **macOS**:

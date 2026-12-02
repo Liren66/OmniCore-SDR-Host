@@ -72,7 +72,7 @@ OCH_EVENT_RECONFIGURED (new value 6) reports the resumed directions of a success
 
 When a hardware change or resume fails, both streams stop and the device configuration cache is invalidated; nothing is rolled back and transmission does not restart automatically. The application should keep the error details, stop and wait for the I/O threads to exit, destroy the old streams, and after confirming the device state, explicitly configure and recreate/start the streams; if the SDK reports rollback=failed / applied=unknown, first complete rf.reinit as described for FIR. Argument validation failures and BUSY caused by leases are not failures of an executed hardware transaction.
 
-This capability does not provide a cross-process control service: a separate och process cannot modify a device held by software that is receiving. Raw och_command modifications are still forbidden while stream objects exist, so raw commands cannot bypass the coordinating interface. See the [continuous receive with reconfiguration example](../examples/reconfigure.cpp). The ABI is still 1 and existing public struct layouts are unchanged; the new semantics need a 0.3 or newer DLL, and the new RX correction functions need a DLL that includes those exports.
+This capability does not provide a cross-process control service: a separate och process cannot modify a device held by software that is receiving. Raw och_command modifications are still forbidden while stream objects exist, so raw commands cannot bypass the coordinating interface. See the [continuous receive with reconfiguration example](../examples/basic/reconfigure.cpp). The ABI is still 1 and existing public struct layouts are unchanged; the new semantics need a 0.3 or newer DLL, and the new RX correction functions need a DLL that includes those exports.
 
 ## RX DC and IQ correction
 
@@ -222,3 +222,20 @@ New fields are all appended at the end of structs or occupy former reserved slot
 ## Multi-board sync
 
 Requires the firmware capability `sync=1` (SDK_CMD_1.2, FPGA with OC_SYNC_AXI). Single-board interfaces: `och_get_sync_status`, `och_set_sync`, `och_sync_trigger`, `och_sync_clear`, `och_mcs_step`; `och_set_time_source` gains `OCH_TIME_SOURCE_SYNC`; event `OCH_EVENT_SYNC_IN`. Multi-board orchestration: `och_multi_sync(devices, n, &args, results)`, where `devices[0]` is the master and `args.mode` is `OCH_SYNC_CHAIN` (daisy chain, no external reference needed) or `OCH_SYNC_COMMON` (common 10 MHz + PPS). All new structs carry `struct_size` and are initialized with `och_default_sync_config` / `och_default_multi_sync_args`. For the procedure, wiring, and limitations, see [Multi-Board Sync](multi-board-sync.md).
+
+## 10k/20k hops/s FDD frequency hopping
+
+Requires the firmware capability `hop=1` (SDK_CMD_1.3, FPGA with `OC_HOP_ENGINE_AXI` v1.1). Supports synchronous ultra-wideband (70 MHz–6 GHz) FDD hopping across up to 1024 RX + 1024 TX pre-calibrated channels and an 8192-step cyclic sequence (100 µs–100 ms for dual-direction FDD, 50 µs–100 ms for single-direction RX/TX, default 100 µs dwell / 20 µs guard), plus atomic live hot-switching:
+
+| Function | Purpose |
+|---|---|
+| `och_default_hop_plan(&plan)` | Initialize `och_hop_plan` defaults (`OCH_HOP_LOOP \| TRIM_GHZ \| BLANK_TX \| LOCK_MON \| RX_EN \| TX_EN`, `spi_div=4`) |
+| `och_hop_plan_set_timing(&plan, rate_hz, dwell_us, guard_us, &applied)` | Validate and convert `dwell_us` (`50..100000` single-dir, `100..100000` FDD) and `guard_us` (`0` = default 20 µs, max 1000 µs) into `default_dwell_ticks` / `guard_ticks` |
+| `och_hop_prepare(dev, &plan, rx_out, tx_out)` | Upload dictionaries + sequence (CRC32 checked), run unified MGC + Fastlock + TX Quad anchor calibration into PL BRAM, and optionally export 32-byte `raw[]` cache entries |
+| `och_hop_arm(dev, start_ticks, flags, dwell, guard, spi_div)` | Hand SPI & `CTRL_IN[3:0]` to PL and start on exact `start_ticks` (or `OCH_HOP_ARM_NOW`); works with timed RX/TX streams and arbitrary channel masks / sample rates |
+| `och_hop_set_timing(dev, dwell_us, guard_us, &applied)` | Hot-switch hop dwell (`50/100..100000` µs) and guard without stopping running streams; takes effect atomically at the next hop boundary (`effective_time_ticks`, `effective_hop_index`) |
+| `och_hop_get_timing(dev, &timing)` | Read current active/pending hardware dwell, guard, and last live hot-switch boundary |
+| `och_hop_get_status(dev, &status)` | Read live PL state, lock monitor (`rx_lock`, `tx_lock`), `completed_hops`, underruns/unlocks, and max/last lock time (`10 ns` resolution) |
+| `och_hop_stop(dev, &final_stats)` | Stop hardware hopping, return SPI to PS, and restore pre-hop RF configuration |
+
+How the engine works, a complete example, flags and measured results: [Hardware Frequency Hopping](hopping.md).

@@ -335,6 +335,12 @@ struct och::core::Device {
     // Cached LO selection: bit0 RX external, bit1 TX external; -1 unknown.
     int lo_sources = -1;
 
+    // Hardware 10k/20k hops/s frequency hopping state (hop.cpp).
+    bool hop_active = false;
+    uint32_t hop_token = 1;
+    uint32_t hop_default_dwell = 0, hop_guard_ticks = 0, hop_default_flags = 0, hop_default_spi_div = 4,
+             hop_active_flags = 0;
+
     bool supports_capability(const char *);
 
     void require_capability(const char *);
@@ -342,7 +348,25 @@ struct och::core::Device {
     och_power_status get_power_status(uint32_t timeout_ms);
 
     och_time_status get_time();
+
+    void hop_prepare(const och_hop_plan &, och_hop_channel *rx_dict_out, och_hop_channel *tx_dict_out);
+
+    void hop_arm(uint64_t start_ticks, uint32_t flags, uint32_t dwell_ticks, uint32_t guard_ticks, uint32_t spi_div);
+
+    void hop_stop(och_hop_status *final_stats);
+
+    och_hop_status hop_status();
+
+    och_hop_timing hop_set_timing(double dwell_us, double guard_us);
+
+    och_hop_timing hop_get_timing();
 };
+
+namespace och::core {
+    och_hop_timing compute_hop_timing(uint32_t sample_rate_hz, bool fdd, double dwell_us, double guard_us);
+    void hop_plan_set_timing(och_hop_plan &plan, uint32_t sample_rate_hz, double dwell_us, double guard_us,
+                             och_hop_timing *out_applied);
+}
 
 namespace och::core {
     // Stream state taken before a coordinated reconfiguration changes anything.

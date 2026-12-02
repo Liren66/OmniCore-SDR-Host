@@ -1,4 +1,4 @@
-# OmniCore Host examples.
+# OmniCore Host examples (see README.md in this directory).
 #
 # Built two ways:
 #   - with the main project (option OCH_BUILD_EXAMPLES, on by default), or
@@ -12,12 +12,20 @@ if(NOT TARGET OmniCore::omnicore)
   set(CMAKE_CXX_STANDARD 17)
   set(CMAKE_CXX_STANDARD_REQUIRED ON)
   set(CMAKE_CXX_EXTENSIONS OFF)
-  find_package(OmniCoreHost 0.7 CONFIG REQUIRED)
+  find_package(OmniCoreHost 0.9 CONFIG REQUIRED)
 endif()
 find_package(Threads REQUIRED)
 
-foreach(name receive transmit reconfigure duplex_iq8 sweep sync_rf_check sync_tone)
-  add_executable(${name} ${name}.cpp)
+# Folder/program. Executable names do not include the folder.
+set(OCH_EXAMPLES
+  basic/receive basic/transmit basic/reconfigure basic/duplex_iq8
+  sync/sync_rf_check sync/sync_tone
+  sweep/sweep sweep/hop_sweep
+  hop/hop_benchmark)
+
+foreach(path ${OCH_EXAMPLES})
+  get_filename_component(name ${path} NAME)
+  add_executable(${name} ${path}.cpp)
   target_link_libraries(${name} PRIVATE OmniCore::omnicore Threads::Threads)
   if(MINGW)
     target_link_options(${name} PRIVATE -static) # like och: no MinGW runtime DLLs needed

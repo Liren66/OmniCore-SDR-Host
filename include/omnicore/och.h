@@ -16,7 +16,7 @@
 extern "C" {
 #endif
 #define OCH_ABI_VERSION 1u
-#define OCH_VERSION "0.8.1"
+#define OCH_VERSION "0.9.0"
 #define OCH_PPS_LOCK_TOLERANCE_PPM 1
 typedef struct och_device och_device;
 typedef struct och_stream och_stream;
@@ -587,6 +587,102 @@ OCH_API int och_rx_acquire(och_stream *, const void **data, size_t *bytes, och_m
 OCH_API int och_rx_release(och_stream *);
 OCH_API int och_get_stats(och_stream *, och_stats *);
 OCH_API size_t och_sample_size(och_format format); /* per complex channel sample */
+
+/* ---------------------------------------------------------------------------
+ * Hardware 10k hops/s ultra-wideband FDD frequency hopping (firmware
+ * SDK_CMD_1.3 with FPGA OC_HOP_ENGINE_AXI; capability "hop").
+ *
+ * RX and TX share sample-exact hop boundaries from the FPGA time base while
+ * jumping to independent arbitrary frequencies (70 MHz..6 GHz) across up to
+ * 1024 RX + 1024 TX pre-calibrated Fastlock profiles and an 8192-step table.
+ * ------------------------------------------------------------------------- */
+enum {
+    OCH_HOP_LOOP = 1u << 0,     /* Repeat the sequence cyclically until och_hop_stop() */
+    OCH_HOP_TRIM_GHZ = 1u << 1, /* Apply per-channel RX MGC / IQ and TX quad / atten trim */
+    OCH_HOP_BLANK_TX = 1u << 2, /* Zero DAC samples during guard_ticks at each hop start */
+    OCH_HOP_LOCK_MON = 1u << 3, /* Monitor CTRL_OUT6/7 RX/TX RFPLL lock signals */
+    OCH_HOP_ARM_NOW = 1u << 4,  /* Start hopping immediately instead of at start_ticks */
+    OCH_HOP_RX_EN = 1u << 5,    /* Enable hardware RX Fastlock hopping */
+    OCH_HOP_TX_EN = 1u << 6     /* Enable hardware TX Fastlock hopping */
+};
+#define OCH_HOP_SKIP_ID 0xFFFu /* Leave RX or TX un-reloaded on a given step */
+
+#define OCH_HOP_MIN_DWELL_US 50.0      /* Single-direction minimum dwell: 50 us (20,000 hops/s) */
+#define OCH_HOP_MIN_FDD_DWELL_US 100.0 /* Dual-direction FDD minimum dwell: 100 us (10,000 hops/s) */
+#define OCH_HOP_MAX_DWELL_US 100000.0  /* Maximum dwell: 100,000 us = 100 ms (10 hops/s) */
+#define OCH_HOP_DEFAULT_DWELL_US 100.0 /* Default dwell: 100 us (10,000 hops/s) */
+#define OCH_HOP_DEFAULT_GUARD_US 20.0  /* Default PLL settle guard: 20 us */
+#define OCH_HOP_MAX_GUARD_US 1000.0    /* Maximum guard time: 1,000 us = 1 ms */
+
+typedef struct och_hop_timing {
+    uint32_t struct_size, sample_rate_hz;
+    double dwell_us, guard_us;
+    uint32_t dwell_ticks, guard_ticks, active_ticks, running;
+    double actual_dwell_us, actual_guard_us, active_us, hops_per_second;
+    uint64_t effective_time_ticks, effective_hop_index;
+    uint32_t reserved[4];
+} och_hop_timing;
+
+typedef struct och_hop_channel {
+    uint32_t struct_size;
+    uint64_t frequency_hz;
+    double gain_or_atten_db; /* RX: manual gain (-3..76 dB integer); TX: attenuation (0..89.75 dB, 0.25 dB step) */
+    uint32_t has_raw;        /* Input: 1 to upload pre-calibrated 32-byte raw[]; Output: 1 when populated */
+    uint8_t raw[32];
+    uint32_t reserved[4];
+} och_hop_channel;
+
+typedef struct och_hop_step {
+    uint16_t rx_id, tx_id; /* Dictionary index 0..1023, or OCH_HOP_SKIP_ID to keep previous profile */
+    uint32_t dwell_ticks;  /* 0 = use plan default_dwell_ticks (1 tick = 1 sample) */
+    uint8_t flags, pad[3];
+} och_hop_step;
+
+typedef struct och_hop_plan {
+    uint32_t struct_size;
+    const och_hop_channel *rx_channels;
+    size_t rx_channel_count;
+    const och_hop_channel *tx_channels;
+    size_t tx_channel_count;
+    const och_hop_step *steps;
+    size_t step_count;
+    uint32_t default_dwell_ticks, guard_ticks, flags, spi_div;
+    uint32_t reserved[4];
+} och_hop_plan;
+
+typedef struct och_hop_status {
+    uint32_t struct_size, capable, armed, running, preload_ready, spi_busy, spi_owned_pl, time_valid, rx_lock, tx_lock,
+            active_slot, preload_state, seq_ptr, spi_div;
+    uint64_t completed_hops;
+    uint32_t spi_underruns, radio_underruns, rx_unlocks, tx_unlocks, max_rx_lock_10ns, max_tx_lock_10ns,
+            last_rx_lock_10ns, last_tx_lock_10ns;
+    uint32_t reserved[4];
+} och_hop_status;
+
+OCH_API void och_default_hop_plan(och_hop_plan *);
+/* Upload RX/TX channel dictionaries and step sequence, calibrate any uncached
+ * entries (or load pre-calibrated raw[] directly), and program FPGA BRAMs.
+ * If rx_dict_out / tx_dict_out are non-NULL, the 32-byte calibrated records
+ * are read back with has_raw=1 for fast reuse in future sessions. */
+OCH_API int och_hop_prepare(och_device *, const och_hop_plan *, och_hop_channel *rx_dict_out,
+                            och_hop_channel *tx_dict_out);
+/* Hand SPI & CTRL_IN to PL and arm hardware hopping (immediately if flags has
+ * OCH_HOP_ARM_NOW, otherwise at sample tick start_ticks). Passing 0 for flags,
+ * dwell_ticks, guard_ticks, or spi_div reuses the value from och_hop_prepare
+ * (spi_div defaults to 4 = 25 MHz @ 100 MHz AXI clock). */
+OCH_API int och_hop_arm(och_device *, uint64_t start_ticks, uint32_t flags, uint32_t dwell_ticks,
+                        uint32_t guard_ticks, uint32_t spi_div);
+/* Stop PL hopping, release SPI back to PS, and restore pre-hop RF state. */
+OCH_API int och_hop_stop(och_device *, och_hop_status *final_stats);
+OCH_API int och_hop_get_status(och_device *, och_hop_status *);
+/* Convert dwell_us (50..100000 single-dir, 100..100000 FDD) and guard_us (0 = 20 us default,
+ * max 1000 us) to sample ticks at sample_rate_hz and write default_dwell_ticks/guard_ticks. */
+OCH_API int och_hop_plan_set_timing(och_hop_plan *, uint32_t sample_rate_hz, double dwell_us, double guard_us,
+                                    och_hop_timing *out_applied);
+/* Apply new dwell_us / guard_us without stopping running streams or hopping: takes effect
+ * atomically on the next hop boundary (requires OC_HOP_ENGINE_AXI v1.1+ when running). */
+OCH_API int och_hop_set_timing(och_device *, double dwell_us, double guard_us, och_hop_timing *out_applied);
+OCH_API int och_hop_get_timing(och_device *, och_hop_timing *out_timing);
 #ifdef __cplusplus
 }
 #endif

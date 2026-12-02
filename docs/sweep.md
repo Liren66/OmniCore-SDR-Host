@@ -1,6 +1,6 @@
 # Sweep Waterfall Example
 
-[`examples/sweep.cpp`](../examples/sweep.cpp) steps the RX LO on a continuously running RX stream, stitches the FFT of each step into a full spectrum (one waterfall row per sweep), and records how long each retune takes. [`examples/sweep_plot.py`](../examples/sweep_plot.py) does the plotting.
+[`examples/sweep/sweep.cpp`](../examples/sweep/sweep.cpp) steps the RX LO on a continuously running RX stream, stitches the FFT of each step into a full spectrum (one waterfall row per sweep), and records how long each retune takes. [`examples/sweep/sweep_plot.py`](../examples/sweep/sweep_plot.py) does the plotting. [`examples/sweep/hop_sweep.cpp`](../examples/sweep/hop_sweep.cpp) covers the same grid with the FPGA hop engine instead of retuning; see [Hardware hopping mode](#hardware-hopping-mode).
 
 ```bash
 sweep --start 70M --stop 6G --sweeps 20 --out scan      # 20 sweeps over the full range
@@ -10,12 +10,16 @@ python3 sweep_plot.py scan --follow                     # run alongside sweep an
 
 ## Demo UI
 
-[`examples/sweep_live.py`](../examples/sweep_live.py) starts `sweep --stream` and serves a local web page ([`sweep_live.html`](../examples/sweep_live.html)), using only the Python standard library:
+[`examples/sweep/sweep_live.py`](../examples/sweep/sweep_live.py) starts `sweep --stream` (or `hop_sweep --stream`) and serves a local web page ([`sweep_live.html`](../examples/sweep/sweep_live.html)), using only the Python standard library:
 
 ```bash
-python3 examples/sweep_live.py --sweep build/examples/sweep --open   # opens http://127.0.0.1:8765
+python3 examples/sweep/sweep_live.py --open          # finds sweep / hop_sweep in build/; opens http://127.0.0.1:8765
+python3 examples/sweep/sweep_live.py --sweep build/examples/sweep --hop-sweep build/examples/hop_sweep --hop --open
 ```
 
+![Live sweep demo: hardware hopping at 50 µs (8.1 ms/sweep vs 623 ms LO retune)](images/sweep-live-hop.png)
+
+- **Hardware hopping switch** (header): off runs `sweep` (one LO retune per step), on runs `hop_sweep` (FPGA hop engine) with the same range, sample rate, gain and kept fraction; "Averages" is replaced by Dwell / Guard in microseconds (`50..100000 µs`, presets from 50 µs to 10 ms), which hot-switches on the next hop boundary without restarting or clearing the waterfall. The page remembers the last time per sweep of each engine for the same range, so after switching once the time-per-sweep card shows both and the ratio. The switch is greyed out when one of the two programs was not found.
 - **Top cards**: time per sweep, sweep speed (GHz/s, steps/s), median same-band retune time (also converted to a theoretical maximum retunes/s), retunes that cross gain tables, total time per step, and data integrity (RX discontinuities, dropped samples, re-captures).
 - **Spectrum**: live trace and max hold (orange); a light-blue band marks the segment the LO is currently sweeping, and the dashed lines are the 1.3 / 4 GHz gain-table boundaries. Hover to read frequency and level.
 - **Waterfall**: the last 150 sweeps, with automatic color scaling that can also be adjusted by hand.
@@ -38,6 +42,33 @@ Fast tuning does not stop the stream, so the `RECONFIGURED` flag on the next blo
 4. Only use samples whose timestamp is no earlier than `after + --guard-us` (default 50 µs, covering the AD9361 digital filter delay), regardless of the USB queue depth.
 
 `after - before` is an upper bound on the retune interval measured in sample time, and includes two command round trips. `--no-bracket` skips the first time read, saving about 1.8 ms per step, but then there is no interval or power trace.
+
+## Hardware hopping mode
+
+[`examples/sweep/hop_sweep.cpp`](../examples/sweep/hop_sweep.cpp) uses the same frequency grid, FFT, DC smoothing and dBFS scale as `sweep`, but loads every step into the [FPGA hop engine](hopping.md) once and lets it step the LO on sample ticks: 100 µs per step (10,000 hops/s) by default, configurable from 50 µs (20,000 hops/s) to 100 ms, instead of a host command per step. A timed RX stream starts at the first hop, so every sample is assigned to its hop by its timestamp; the first `--guard-us` (default 20 µs) of each hop are skipped, and the rest is FFT-averaged. Requires firmware with `hop=1`.
+
+```bash
+hop_sweep --start 70M --stop 6G --sweeps 100                 # 100 us/hop (~16.1 ms/sweep)
+hop_sweep --start 70M --stop 6G --dwell-us 50 --sweeps 200   # 50 us/hop (20,000 hops/s, ~8.05 ms/sweep)
+hop_sweep --stream --sweeps 0                                # JSON lines for sweep_live.py; "timing 50 20" or "quit" on stdin
+```
+
+Options as in `sweep` (`--start`, `--stop`, `--rate`, `--bandwidth`, `--usable`, `--fft` default auto, `--gain`, `--dc-bins`, `--serial`), plus `--dwell-us` (`50..100000`, default 100), `--guard-us` (`1..1000`, default 20), `--spi-div` (default 4) and `--max-fps` (rows per second with `--stream`, default 25). A full sweep finishes faster than a screen refreshes, so each `--stream` row is the max-hold of all sweeps since the previous row and short bursts are not lost. `--stream` also stops cleanly on `quit` and applies `timing <dwell_us> [guard_us]` live from stdin; the hop engine is always stopped before exit.
+
+![Full-range sweep: LO retune versus hardware hopping](images/sweep-hop.svg)
+
+### Measured results (2026-12-02)
+
+Windows 11, USB 3.0, Zynq `SDK_CMD_1.3_20261202_HOP`, CH32 bridge 1.0.1; 70 MHz–6 GHz, 61.44 MSPS, FFT 2048, 60% kept (161 steps of 36.84 MHz), RX1, gain 30 dB.
+
+| Engine | Per step | Per sweep | Data integrity |
+|---|---:|---:|---|
+| `sweep --no-bracket`, OCH 0.8.1 | 3.6 ms + ≈15 ms in `och_poll_event` | 3.1 s | RX gaps 0 (10 sweeps) |
+| `sweep --no-bracket`, OCH 0.9.0 | 2.36 ms (retune 0.86 ms) | 0.67 s (0.58 s in the live page) | RX gaps 0 (10 sweeps) |
+| **`hop_sweep` (default 100 µs)**, OCH 0.9.0 | **100 µs** (guard 20 µs) | **16.10 ms** | 16,111 hops (100 sweeps): unlocks 0, underruns 0, RX gaps 0 |
+| **`hop_sweep --dwell-us 50` (20k hops/s)**, OCH 0.9.0 | **50 µs** (guard 20 µs) | **8.05 ms** | 32,217 hops (200 sweeps): unlocks 0, underruns 0, RX gaps 0; live hot-switch `100 -> 50 -> 500 -> 1000 -> 50 µs` in `sweep_live.py` keeps the same `hop_sweep` PID with 0 gaps |
+
+On Windows, `och_poll_event(dev, &e, 0)` in OCH 0.8.1 slept one timer tick (about 15 ms) even with no event queued; `sweep` polls once per step, which cost about 2.4 s per sweep. 0.9.0 returns at once. Calibrating the 161 profiles takes about 195 ms once per start. The hop engine is no longer the limit at this rate: one RX1 stream at 61.44 MSPS carries every sample, and the host computes 20,000 FFTs of 2048 points per second.
 
 ## Output files
 
@@ -91,6 +122,6 @@ Time per step barely changes with sample rate: it is dominated by the retune, an
 ## Notes on reading the results
 
 - Steps with `gain_table=1` cross 1.3 GHz / 4 GHz (or fall within ±1 MHz of them), so the SDK rewrites the gain table, which takes about 25 ms; the first step of each sweep, jumping from 6 GHz back to the start, also falls into this category. The histogram lists them separately.
-- Time per step = retune + two time reads + capture (default 2048 × 16 = 32768 samples ≈ 0.53 ms) + FFT. The current per-step bottleneck is the firmware executing `rx_lo_freq=` (the AD9361 driver recalibrates the VCO and waits for lock on every retune). Tens of thousands of hops per second would need firmware support for AD9361 fastlock and device-side timed hopping, which the current firmware does not yet provide.
+- Time per step = retune + two time reads + capture (default 2048 × 16 = 32768 samples ≈ 0.53 ms) + FFT. The current per-step bottleneck is the firmware executing `rx_lo_freq=` (the AD9361 driver recalibrates the VCO and waits for lock on every retune). Firmware `SDK_CMD_1.3_20261202_HOP` adds AD9361 fastlock with device-side timed hopping (10,000 hops/s); `hop_sweep` uses it, see below.
 - A non-zero `restarts` means a time discontinuity (overflow or dropped samples) occurred while capturing a step, and that step was captured again from the start; `rx_gaps`, `host_dropped_samples`, and `device_overflows` in `summary` should be 0.
 - In wideband sweeps, the RX DC / IQ tracking loops do not have time to converge at each step and a center spike may remain; adjust the smoothing width with `--dc-bins`.

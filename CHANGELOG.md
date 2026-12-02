@@ -2,6 +2,13 @@
 
 Features added in each release. For matching firmware versions see [Firmware Compatibility](docs/firmware-compatibility.md); for measured data see [Benchmarks](docs/benchmarks.md). The C ABI has been 1 throughout: new fields are always appended to the end of a struct or take over a previously reserved slot, and stay compatible with older callers through `struct_size`. New functions need a library that includes those exports.
 
+## 0.9.0 (2026-12-02)
+
+- Hardware frequency hopping: `och_hop_prepare`, `och_hop_arm`, `och_hop_set_timing`, `och_hop_get_timing`, `och_hop_plan_set_timing`, `och_hop_get_status`, `och_hop_stop` and the C++ `och::device::*` wrappers. The FPGA hop engine (`OC_HOP_ENGINE_AXI` v1.1) steps the RX and TX LOs on sample-exact boundaries over 70 MHz–6 GHz (100 µs–100 ms in dual-direction FDD, 50 µs–100 ms / up to 20,000 hops/s in single-direction TX/RX, default 100 µs dwell and 20 µs guard), with glitch-free live timing hot-switching without stopping streams. Requires firmware with `hop=1` (`SDK_CMD_1.3_20261202_HOP`). See [Hardware Frequency Hopping](docs/hopping.md).
+- `examples/` is grouped by topic (`basic/`, `sweep/`, `hop/`, `sync/`, `fir/`, `soapy/`), with an index in `examples/README.md`. New `hop_sweep` sweeps 70 MHz–6 GHz with the hop engine (default 100 µs / 16.1 ms per sweep, configurable down to 50 µs); the live page `sweep_live.py` gains a **Hardware hopping** switch plus live dwell/guard hot-switching controls that run `sweep` or `hop_sweep` with the same settings and compare both sweep times. New `hop_benchmark` checks hopping on a board. See [Sweep Waterfall](docs/sweep.md).
+- The AD9361 FIR is off by default: the first configuration of a handle switches it off (`fir_enable=0,0`), so an FIR left on by another program no longer filters the signal or limits the sample rate. `och_set_fir` / `och_set_fir_enabled` still enable it.
+- Windows: `och_poll_event` with a zero timeout returned only after about 15 ms (one timer tick) when no event was queued. It now returns at once; `sweep` takes 0.67 s per full sweep instead of 3.1 s.
+
 ## 0.8.1 (2026-11-30)
 
 - With several boards connected, `och info` without `--serial` reads every board in turn instead of failing; `--json` then prints an array. Output for one board, or with `--serial`, is unchanged.

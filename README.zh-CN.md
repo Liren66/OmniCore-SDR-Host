@@ -28,6 +28,7 @@ OmniCore Host（OCH）是 **OmniCoreSDR**（AD9361 + Zynq + CH32H417 USB 桥）�
 - **精确的数据边界**：每个 16 KiB 块带块头和 64 位样点时间，丢样数精确可知，间断以 epoch 标记。
 - **硬件时间**：PPS 对时、定时 RX、定时 TX 突发、带样点时间的事件。[硬件时间戳](docs/zh-CN/timestamps.md)
 - **多板同步**：菊花链或公共 10 MHz + PPS，含锁定检查与 AD9361 多片同步。[多板同步](docs/zh-CN/multi-board-sync.md)
+- **硬件跳频**：FPGA 查表 + AD9361 fastlock，70 MHz–6 GHz 每秒 10,000 跳，RX 与 TX 按样点边界同步切换；70 MHz–6 GHz 全频段扫一遍 16 ms。[硬件跳频](docs/zh-CN/hopping.md)
 - **运行中改参**：改频率、增益、采样率或 FIR 不必销毁流，同频段切频约 4 ms。[API](docs/zh-CN/api.md#运行中修改参数)
 - **时钟**：外部 10 MHz 参考、RX/TX 独立外部 LO、PPS 驯服 40 MHz 晶振。[参考与外部 LO](docs/zh-CN/reference-lo.md) · [PPS](docs/zh-CN/pps.md)
 - **接入常用工具**：`och` 命令行、C ABI + C++ 包装、SoapySDR（GNU Radio、SDR++、SDRangel、Python）、MATLAB 与 Simulink。
@@ -42,7 +43,7 @@ OmniCore Host（OCH）是 **OmniCoreSDR**（AD9361 + Zynq + CH32H417 USB 桥）�
 <details>
 <summary><b>Windows 10/11 x64</b></summary>
 
-运行 `OmniCoreHost-0.8.1-win64-setup.exe`，默认安装到 `C:\Program Files\OmniCore Host` 并加入 PATH。安装包含 `och.exe`、运行库、头文件、MinGW/MSVC 导入库、CMake 包配置、示例与文档，以及驱动助手：
+运行 `OmniCoreHost-0.9.0-win64-setup.exe`，默认安装到 `C:\Program Files\OmniCore Host` 并加入 PATH。安装包含 `och.exe`、运行库、头文件、MinGW/MSVC 导入库、CMake 包配置、示例与文档，以及驱动助手：
 
 ```powershell
 och-driver check      # 只检查，不修改系统
@@ -57,10 +58,10 @@ och-driver install    # 为 VID 1A86 / PID 5537 安装 libusbK（需 UAC）
 <summary><b>Linux x86_64</b></summary>
 
 ```bash
-tar -xzf OmniCoreHost-0.8.1-linux-x86_64.tar.gz
-sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-linux /opt/omnicore/0.8.1
-sudo ln -sfn /opt/omnicore/0.8.1/bin/och /usr/local/bin/och
-sudo install -m 0644 /opt/omnicore/0.8.1/share/omnicore/60-omnicore.rules /etc/udev/rules.d/
+tar -xzf OmniCoreHost-0.9.0-linux-x86_64.tar.gz
+sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-linux /opt/omnicore/0.9.0
+sudo ln -sfn /opt/omnicore/0.9.0/bin/och /usr/local/bin/och
+sudo install -m 0644 /opt/omnicore/0.9.0/share/omnicore/60-omnicore.rules /etc/udev/rules.d/
 sudo udevadm control --reload-rules
 ```
 
@@ -74,10 +75,10 @@ sudo udevadm control --reload-rules
 不需要驱动，也不需要 Homebrew（libusb 已静态链接）：
 
 ```bash
-tar -xzf OmniCoreHost-0.8.1-macos-universal.tar.gz
+tar -xzf OmniCoreHost-0.9.0-macos-universal.tar.gz
 xattr -dr com.apple.quarantine OmniCoreHost-macos   # 浏览器下载的归档会被 Gatekeeper 隔离
-sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-macos /opt/omnicore/0.8.1
-sudo ln -sfn /opt/omnicore/0.8.1/bin/och /usr/local/bin/och
+sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-macos /opt/omnicore/0.9.0
+sudo ln -sfn /opt/omnicore/0.9.0/bin/och /usr/local/bin/och
 ```
 
 </details>
@@ -235,7 +236,7 @@ och_send_burst(tx, samples, n, &md, &accepted, 1000);   // 在样点时间 T2 �
 
 </details>
 
-示例：[接收](examples/receive.cpp) · [发射](examples/transmit.cpp) · [运行中改参](examples/reconfigure.cpp) · [8bit 全双工](examples/duplex_iq8.cpp) · [扫频瀑布图与实时演示](docs/zh-CN/sweep.md)。另见 [API 参考](docs/zh-CN/api.md)、[架构与性能](docs/zh-CN/architecture.md) 与 [从源码构建](docs/zh-CN/development.md)。
+示例：[接收](examples/basic/receive.cpp) · [发射](examples/basic/transmit.cpp) · [运行中改参](examples/basic/reconfigure.cpp) · [8bit 全双工](examples/basic/duplex_iq8.cpp) · [扫频瀑布图与实时演示（带硬件跳频开关）](docs/zh-CN/sweep.md) · [跳频测试](examples/hop/hop_benchmark.cpp) · [全部示例](examples/README.zh-CN.md)。另见 [API 参考](docs/zh-CN/api.md)、[架构与性能](docs/zh-CN/architecture.md) 与 [从源码构建](docs/zh-CN/development.md)。
 
 ## GNU Radio 与 SoapySDR
 
@@ -269,7 +270,7 @@ delete(dev)
 | 入门 | 功能 | 集成 | 参考 |
 |---|---|---|---|
 | [安装](docs/zh-CN/install.md) | [硬件时间戳](docs/zh-CN/timestamps.md) | [C/C++ API](docs/zh-CN/api.md) | [命令目录](docs/zh-CN/commands.md) |
-| [命令行参考](docs/zh-CN/cli.md) | [多板同步](docs/zh-CN/multi-board-sync.md) | [SoapySDR 插件](docs/zh-CN/soapy.md) | [设备协议](docs/zh-CN/protocol.md) |
+| [命令行参考](docs/zh-CN/cli.md) | [多板同步](docs/zh-CN/multi-board-sync.md) · [硬件跳频](docs/zh-CN/hopping.md) | [SoapySDR 插件](docs/zh-CN/soapy.md) | [设备协议](docs/zh-CN/protocol.md) |
 | [排错](docs/zh-CN/troubleshooting.md) | [扫频瀑布图](docs/zh-CN/sweep.md) | [MATLAB 工具箱](docs/zh-CN/matlab.md) | [架构与性能](docs/zh-CN/architecture.md) |
 | [桥接固件升级](docs/zh-CN/firmware-update.md) | [8bit USB IQ](docs/zh-CN/iq8.md) · [FIR 与时钟](docs/zh-CN/fir.md) | [Windows 安装](packaging/windows/INSTALL_WINDOWS.zh-CN.txt) | [测试结果](docs/zh-CN/benchmarks.md) |
 | [固件兼容性](docs/zh-CN/firmware-compatibility.md) | [参考与外部 LO](docs/zh-CN/reference-lo.md) · [PPS](docs/zh-CN/pps.md) | [从源码构建](docs/zh-CN/development.md) | [板级控制](docs/zh-CN/board-control.md) · [更新记录](CHANGELOG.md) |

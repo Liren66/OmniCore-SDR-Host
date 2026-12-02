@@ -64,7 +64,7 @@ USB2 先查看 [USB2 测试结果](benchmarks.md#usb-20-high-speed)，按收发�
 | RX 出现 RECONFIGURED / DISCONTINUITY，或收到零信号 | 新数据段开始，下游重置解调 / 滤波状态。重配期间的主机丢弃计入 `host_dropped_samples`，不是 DEVICE_OVERFLOW；活动 TX 恢复时会插入 4 个传输块的零 IQ（`tx_padding_samples`） |
 | 改参失败后流全部停止 | 核心停止双方并使配置缓存失效。保存 `och_last_error`，结束 IO 线程、销毁流，必要时先成功执行 `rf.reinit`，再 configure 并重建流；不要在旧流上循环 start |
 | 改参耗时比平时长 | 实测带宽变更最长约 873 ms、TX FIR 复写约 1057 ms，常见值不是上限 |
-| 另开 `och config` / `och set` 改不了正在收发的设备 | 设备独占，没有跨进程控制服务；在应用进程内用 C/C++ 接口，见 [改参示例](../../examples/reconfigure.cpp) |
+| 另开 `och config` / `och set` 改不了正在收发的设备 | 设备独占，没有跨进程控制服务；在应用进程内用 C/C++ 接口，见 [改参示例](../../examples/basic/reconfigure.cpp) |
 
 ## FIR 文件或时钟被拒绝
 
