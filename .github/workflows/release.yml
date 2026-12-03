@@ -365,10 +365,15 @@ jobs:
           cd dist
           test "$(ls | wc -l)" -eq 7 || { ls -l; echo "Expected 7 files"; exit 1; }
           sha256sum OmniCoreHost-* omnicore-matlab-* OmniCoreSDR-*.mltbx > SHA256SUMS && cat SHA256SUMS
-      - name: Create draft release
+      - name: Create draft release or update existing release assets
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft \
-            --title "OmniCore Host $VERSION" --notes "Draft built by CI. Test before publishing." \
-            dist/OmniCoreHost-* dist/omnicore-matlab-* dist/OmniCoreSDR-*.mltbx dist/SHA256SUMS
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber \
+              dist/OmniCoreHost-* dist/omnicore-matlab-* dist/OmniCoreSDR-*.mltbx dist/SHA256SUMS
+          else
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft \
+              --title "OmniCore Host $VERSION" --notes "Draft built by CI. Test before publishing." \
+              dist/OmniCoreHost-* dist/omnicore-matlab-* dist/OmniCoreSDR-*.mltbx dist/SHA256SUMS
+          fi

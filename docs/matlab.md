@@ -89,35 +89,76 @@ help omnicore                 % list of package contents
 
 When the toolbox folder is on the path, these pages also appear under "Supplemental Software" on the Help browser start page, registered by the `info.xml` in the folder.
 
+## Version & Platform Compatibility
+
+The MATLAB toolbox is written without post-R2018a syntax (`arguments`, `Name=Value`, `yline`, etc.) and targets the `-R2018a` interleaved-complex C MEX API.
+
+| Component | Compatibility | Notes |
+|---|---|---|
+| Core API (`+omnicore`, Simulink, Base examples) | **MATLAB R2018a+** | No extra MATLAB toolboxes required. |
+| Prebuilt `.mltbx` / `.zip` | **Windows x64 & Linux x86_64:** R2023b–R2025a+ tested (usually works back to R2018a; use `build_omnicore_mex` if older glibc/VC runtime conflicts).<br>**macOS Apple Silicon (`maca64`):** **R2023b+** | Built on GitHub Actions using MATLAB R2023b + VS2022 (`win64`) / Ubuntu 22.04 `glibc 2.35` (`glnxa64`) / Apple Silicon (`maca64`). Intel macOS (`.mexmaci64`) and MATLAB Online are not supported. |
+| Optional toolbox examples | `Communication_Toolbox` (9 RF/modem examples), `LTE_Toolbox` (`lte_image_transceiver`), `WLAN_System_Toolbox` (`wlan_beacon_transceiver`), `5G_Toolbox` (`nr5g_dl_transceiver`), DSP System Toolbox (`fir_filter_demo` simulation) | Every example includes `'Simulate', true` for offline testing before connecting hardware. |
+| Upgrading from pre-1.0 Add-On | Uninstall legacy **`OmniCore SDR Support for MATLAB`** from **Home → Add-Ons → Manage Add-Ons** (or `matlab.addons.toolbox.uninstallToolbox`) | Otherwise its older `+omnicore/Device.m` can shadow the 1.x toolbox on the MATLAB search path. |
+
 ## Examples
 
-The application examples in `examples/` can all run without a device using `'Simulate', true` (a software-simulated channel: delay, attenuation, LO offset, noise, ADC clipping), using only base MATLAB:
+The application and RF bench examples in `examples/` all run offline with `'Simulate', true` (a software-simulated channel: delay, attenuation, LO offset, noise, ADC clipping) as well as on real hardware. For single-board loopback (`TX1` → `RX1`), insert a **20–30 dB fixed attenuator** (or use short antennas) and note that most loopback examples default to `915e6` Hz (`433.92e6` Hz for `fm_loopback` / `video_link`) so studio 2.4 GHz Wi-Fi frames do not corrupt captures.
 
-| File | Contents |
-|---|---|
-| `fm_radio.m` | FM broadcast radio: offset tuning, polyphase decimation, phase-discriminator demodulation, de-emphasis, with live playback and RF and MPX spectrum displays |
-| `fm_loopback.m` | FM transmit-and-receive loopback: full-duplex RX/TX in the same loop; at the end it aligns the transmitted and received audio and reports end-to-end latency and audio SNR |
-| `video_link.m` | Digital video link: JPEG frames packed into QPSK bursts (Zadoff-Chu preamble, frequency offset estimation, pilot phase tracking, checksum), transmitted at scheduled hardware times and cut out of the RX stream for decoding. Defaults to 433.92 MHz, since over-the-air RX/TX at 2.4 GHz gets interrupted by Wi-Fi frames |
-| `sdr_scope.m` | Simple oscilloscope and spectrum analyzer: edge trigger, I/Q / magnitude / phase, averaging and peak hold, with frequency, sample rate, and gain adjustable live from the UI |
-| `rx_spectrum.m` | Capture 1e6 samples and plot the RX1 spectrum |
-| `tx_tone_repeat.m` | Transmit a tone in a background loop for 10 s |
-| `duplex_system_objects.m` | Framed full duplex with `Receiver` + `Transmitter`, changing frequency while running |
-| `timed_burst_loopback.m` | Timed TX burst + timed RX to measure loopback latency (needs TX1 → attenuator → RX1) |
-| `simulink_duplex_example.m` | Build and run a Simulink full-duplex model from a script |
+### Base MATLAB (zero extra toolboxes)
 
-The following 9 examples use **Communications Toolbox** (`lte_image_transceiver.m` also uses **LTE Toolbox**), modeled after MathWorks *Communications Toolbox Support Package for Xilinx Zynq-Based Radio* and OmniCoreSDR hardware capabilities; all of them also support `'Simulate', true`:
+| File | Contents | Verified on `OMNICORE68AA950A` (R2025a) |
+|---|---|---|
+| `fm_radio.m` | FM broadcast radio: offset tuning, polyphase decimation, phase-discriminator demodulation, de-emphasis, live audio + RF/MPX spectrum | Offline & hardware verified |
+| `fm_loopback.m` | FM transmit-and-receive loopback: full-duplex RX/TX alignment, latency and audio SNR | Offline & hardware verified |
+| `video_link.m` | Digital video link: JPEG frames packed into QPSK bursts (`433.92 MHz`), Zadoff-Chu sync, CFO & pilot tracking | Offline & hardware verified |
+| `sdr_scope.m` | Interactive oscilloscope & spectrum analyzer (edge trigger, I/Q/mag/phase, averaging, peak hold) | Offline & hardware verified |
+| `fmcw_radar_demo.m` | LFM chirp radar (20 MHz sweep, 32 chirps) & full-duplex stretch processing: loopback delay (`samples`/`ns`), range profile & 2-D Range-Doppler map | Delay `39.0 samp` (`1269.5 ns`), SNR `69.9 dB` |
+| `tx_rx_sweep_characterization.m` | Persistent `RxStream` + `transmitRepeat` `TxGain` sweep (`20:5:60` dB): tone dBFS, gain linearity slope, SNR, SFDR, LO leakage | `9` steps, slope `0.95 dB/dB`, maxSNR `32.9 dB`, maxSFDR `37.5 dBc` |
+| `rx_spectrum.m` / `tx_tone_repeat.m` / `duplex_system_objects.m` / `timed_burst_loopback.m` / `simulink_duplex_example.m` | Minimal single-purpose starter scripts for PSD, repeat TX, System objects, timed bursts, and Simulink | Offline & hardware verified |
 
-| File | Contents |
-|---|---|
-| `qpsk_transceiver.m` | End-to-end QPSK transmitter/receiver: Barker-13 framing, RRC filtering, coarse/fine carrier & symbol sync, 4-way phase ambiguity resolution, CRC-16, BER/EVM |
-| `freq_offset_calibration.m` | Transmit a continuous tone, measure Tx-to-Rx carrier frequency offset (Hz & ppm), SNR, clock chain, and oscillator lock status |
-| `ofdm_transceiver.m` | Pilot-assisted CP-OFDM (`QPSK` / `16QAM`) with `comm.OFDMModulator`/`Demodulator`, Schmidl-Cox CFO estimation, LS equalization, and common phase tracking |
-| `adsb_receiver.m` | 1090 MHz Mode-S Extended Squitter (DF17) PPM receiver at 12 MSPS with CRC-24 validation, ICAO address, callsign, and altitude decoding |
-| `fir_filter_demo.m` | Design linear-phase FIR taps, parse ADI `.ftr` files, quantize with `omnicore.quantizeFir`, load AD9361 hardware FIR, and compare before/after stopband rejection |
-| `hop_wideband_sweep.m` | FPGA Fastlock wideband sweep using `hopPrepare` (cold + `RxRaw` cache reuse), timestamp-aligned stitching, and live `hopSetTiming` dwell hot-switch |
-| `two_channel_doa.m` | Coherent 2-channel RX calibration and Angle-of-Arrival (Bartlett & MUSIC) estimation (with multi-board extension via `omnicore.multiSync`) |
-| `fhss_transceiver.m` | Frequency-hopping spread spectrum (FHSS) FDD transceiver: synchronous TX/RX Fastlock hopping, Zadoff-Chu per-hop phase tracking, cross-hop interleaving, Viterbi FEC anti-jamming, and CRC-16 |
-| `lte_image_transceiver.m` | 3GPP LTE downlink image transmission & reception (`lteRMCDLTool`, CFO/cell search, OFDM demod, channel estimate, PBCH/MIB, PDSCH & DL-SCH Turbo decoding, PSNR/EVM/BER); requires **LTE Toolbox** |
+### Communications, LTE, WLAN & 5G NR Toolbox Examples
+
+Modeled after MathWorks *Communications Toolbox Support Package for Xilinx Zynq-Based Radio* workflows and OmniCoreSDR hardware capabilities:
+
+| File | Toolbox | Contents | Verified on `OMNICORE68AA950A` (R2025a) |
+|---|---|---|---|
+| `qpsk_transceiver.m` | Communications | End-to-end QPSK: `transmitRepeat`, Barker-13 framing, RRC filters, Gardner/PLL sync, 4-way phase resolution, CRC-16 | `21479` frames decoded, **BER = 0** (3.09 Mbits), EVM `-14.2 dB` |
+| `freq_offset_calibration.m` | Communications | Complex probe tone, Tx-to-Rx CFO estimation (Hz & ppm), SNR, 6-stage clock chain, lock status | Offset `-0.03 Hz`, SNR `34.9 dB` |
+| `ofdm_transceiver.m` | Communications | Pilot-assisted CP-OFDM (`QPSK`/`16QAM`), Schmidl-Cox sync, averaged LS equalization, common phase tracking | `6/6` frames, **BER = 0**, EVM `-19.7 dB`, CFO `14.8 Hz` |
+| `adsb_receiver.m` | Communications | 1090 MHz Mode-S DF17 PPM receiver at 12 MSPS with CRC-24, ICAO, callsign & altitude decoding | Sim: `337` packets decoded |
+| `fir_filter_demo.m` | Communications (+ DSP sim) | Design RRC taps, parse ADI `.ftr`, quantize with `omnicore.quantizeFir`, load AD9361 hardware FIR, compare PSD | Stopband `+27.1 dB`, 64 taps |
+| `hop_wideband_sweep.m` | Communications | FPGA Fastlock wideband sweep (`hopPrepare` + `RxRaw` cache reuse), PPS-aligned stitching, live `hopSetTiming` hot-switch | `111` hops, cold `0.10 s` / cached `0.04 s` |
+| `two_channel_doa.m` | Communications | Coherent 2-channel RX calibration and Angle-of-Arrival (Bartlett & MUSIC) | Bartlett `-61.0°`, MUSIC `-61.0°` |
+| `fhss_transceiver.m` | Communications | Synchronized TX/RX Fastlock FHSS (8 channels), Zadoff-Chu tracking, cross-hop interleaving, Viterbi FEC anti-jamming | `8` hops, **Coded BER = 0**, CRC `1` (despite 2.4 GHz Wi-Fi on hop 3) |
+| `lte_image_transceiver.m` | LTE + Comm | 3GPP LTE downlink image TX/RX (`lteRMCDLTool`, cell search, PBCH/MIB, PDSCH & DL-SCH Turbo decoding) | CellID `17`, BLER `0`, **BER = 0**, EVM `2.39%`, `PSNR = Inf dB` |
+| `wlan_beacon_transceiver.m` | WLAN + Comm | IEEE 802.11a/g Non-HT `CBW20` (20 MSPS): L-STF/L-LTF sync, coherence gate, channel est, `wlanNonHTDataRecover` | `12` pkts, **BER = 0**, EVM `-22.3 dB`, CFO `-24.0 Hz` |
+| `nr5g_dl_transceiver.m` | 5G + Comm | 3GPP 5G NR FR1 10 MHz DL (`15 kHz` SCS, 52 RBs, `16QAM`): CP-CFO, DM-RS `nrTimingEstimate`, MMSE equalization | CellID `42`, `10` slots, **BER = 0** (324 kbits), EVM `1.86%` |
+
+```matlab
+% Try offline first, then run on your connected OmniCoreSDR (20-30 dB TX1->RX1 attenuator or antennas):
+fmcw_radar_demo('Simulate', true);
+fmcw_radar_demo('RxFrequency', 915e6, 'Bandwidth', 20e6);
+
+tx_rx_sweep_characterization('RxFrequency', 915e6, 'TxGainList', 20:5:60, 'RxGain', 35);
+fhss_transceiver('DwellUs', 2000, 'GuardUs', 60, 'RxGain', 45, 'TxGain', 55);
+lte_image_transceiver('Rmc', 'R.3', 'RxFrequency', 915e6, 'RxGain', 45, 'TxGain', 55);
+wlan_beacon_transceiver('RxFrequency', 915e6, 'Mcs', 3, 'RxGain', 45, 'TxGain', 55);
+nr5g_dl_transceiver('RxFrequency', 915e6, 'Modulation', '16QAM', 'RxGain', 45, 'TxGain', 55);
+```
+
+### Real Hardware Captures (`OMNICORE68AA950A` + MATLAB R2025a)
+
+![5G NR FR1 Downlink](images/matlab-hw-nr5g.png)
+
+![LTE Downlink Image Transmission](images/matlab-hw-lte-image.png)
+
+![IEEE 802.11a/g Non-HT OFDM](images/matlab-hw-wlan.png)
+
+![FHSS Fastlock Hopping with FEC](images/matlab-hw-fhss.png)
+
+![FMCW LFM Chirp Radar](images/matlab-hw-fmcw-radar.png)
+
+![TX-RX Linearity & SFDR Sweep](images/matlab-hw-rf-sweep.png)
 
 ## Device
 

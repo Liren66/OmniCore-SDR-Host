@@ -49,4 +49,5 @@ ul.cards { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 12
 ul.cards li { flex: 1 1 280px; border: 1px solid var(--line); border-radius: 6px; padding: 10px 14px; }
 ul.cards li b { display: block; margin-bottom: 4px; }
 .small { font-size: 12px; color: var(--muted); }
+img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 4px; margin: 8px 0 14px; display: block; }
 @media (max-width: 600px) { body { padding: 12px 16px 40px; } td code { white-space: normal; } }

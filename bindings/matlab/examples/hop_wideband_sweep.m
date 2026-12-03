@@ -93,9 +93,18 @@ else
     dwellTicks = dict2.DwellTicks;
     guardTicks = dict2.GuardTicks;
 
+    if ~status(dev).TimeValid
+        dev.TimeSource = 'internal';
+        setTime(dev, 0, 'AtNextPPS', true);
+        tWait = tic;
+        while ~status(dev).TimeValid && toc(tWait) < 1.5
+            pause(0.05);
+        end
+    end
+
     rx = rxStream(dev, 'BufferBytes', 64 * 2^20, 'Timeout', 2);
-    tArmSec = time(dev) + 0.12;
-    tArmTicks = round(tArmSec * fs);
+    tArmTicks = double(timeTicks(dev)) + round(0.15 * fs);
+    tArmSec = tArmTicks / fs;
 
     start(rx, 'StartTime', tArmSec);
     hopArm(dev, 'StartTicks', uint64(tArmTicks));
@@ -131,9 +140,11 @@ else
     % Demonstrate glitch-free live timing hot-switch while hopping runs
     tm = hopSetTiming(dev, opt.HotSwitchDwellUs, opt.GuardUs);
     hotSwitchApplied = (tm.DwellTicks ~= dwellTicks) || (opt.HotSwitchDwellUs == opt.DwellUs);
-    pause(0.03);
+    pause(0.05);
+    stPre = hopStatus(dev);
+    completedHops = double(stPre.CompletedHops);
     st = hopStop(dev);
-    completedHops = double(st.CompletedHops);
+    completedHops = max(completedHops, double(st.CompletedHops));
     stop(rx);
 end
 

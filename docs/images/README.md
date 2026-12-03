@@ -21,6 +21,7 @@ The official images used by the README and `docs/`, kept as SVG diagrams and PNG
 | `cli-usb2-info.png` | USB2 device information, same layout as USB3 | Device information from the measurement records, drawn by the CLI display code |
 | `cli-usb2-bench.png` | 300-second test output, 8-bit dual-channel full duplex at 5 MSPS | 300-second test records, drawn by the CLI display code |
 | `cli-*.png` | Terminal output screenshots | See below |
+| `matlab-hw-*.png` | Six real-hardware MATLAB R2025a captures on `OMNICORE68AA950A` (`fhss`, `lte-image`, `wlan`, `nr5g`, `fmcw-radar`, `rf-sweep`), mirrored to `bindings/matlab/doc/images/` | `docs/matlab.md`, `bindings/matlab/doc/examples.html` |
 
 `cli-info.png` is a real Windows Terminal screenshot (OCH 0.7.1, Zynq `SDK_CMD_1.2_20261107_SYNC`, CH32 bridge 1.0.1, USB 5 Gbit/s, 2026-11-08). `cli-bench-running.png` and `cli-bench-summary.png` are also real screenshots (OCH 0.6.2, firmware v2026.11.07.1, USB 5 Gbit/s, 2026-11-07; 2T2R 12-bit 44 MSPS, TX attenuation 89.75 dB). The other terminal images were drawn with the CLI display code (`apps/och/presentation.hpp`) and the default Windows Terminal color scheme, using measured data from the 0.4.x period (firmware `SDK_CMD_1.0_20261024_IQ8`); omitted parts of longer output are marked with `...`.
 

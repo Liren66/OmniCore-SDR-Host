@@ -111,5 +111,25 @@ classdef CommExamplesTest < matlab.unittest.TestCase
             tc.verifyTrue(isequal(r.RxImage, r.TxImage));
             tc.verifyLessThan(r.EvmDb, -15);
         end
+
+        function wlanBeaconTransceiverDecodesPackets(tc)
+            tc.assumeTrue(exist('wlanWaveformGenerator', 'file') == 2, 'WLAN Toolbox not available');
+            r = wlan_beacon_transceiver('Simulate', true, 'Plot', false);
+            tc.verifyGreaterThanOrEqual(r.PacketsDecoded, 4);
+            tc.verifyEqual(r.BitErrors, 0);
+            tc.verifyEqual(r.Ber, 0);
+            tc.verifyLessThan(r.EvmDb, -18);
+            tc.verifyEqual(r.CfoHz, 1800, 'AbsTol', 250);
+        end
+
+        function nr5gDlTransceiverRecoversGrid(tc)
+            tc.assumeTrue(exist('nrWaveformGenerator', 'file') == 2, '5G Toolbox not available');
+            r = nr5g_dl_transceiver('Simulate', true, 'Plot', false);
+            tc.verifyEqual(r.CellId, 42);
+            tc.verifyGreaterThanOrEqual(r.SlotsDecoded, 8);
+            tc.verifyLessThan(r.Ber, 1e-3);
+            tc.verifyLessThan(r.EvmDb, -15);
+            tc.verifyEqual(r.CfoHz, 750, 'AbsTol', 50);
+        end
     end
 end

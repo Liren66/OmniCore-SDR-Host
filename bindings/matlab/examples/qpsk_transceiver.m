@@ -16,9 +16,9 @@ function r = qpsk_transceiver(varargin)
 %     'Serial'       device serial number (default '')
 %     'SampleRate'   Hz (default 4e6; symbol rate = SampleRate / SamplesPerSymbol)
 %     'SamplesPerSymbol'  integer >= 2 (default 4 -> 1 MSym/s)
-%     'RxFrequency'  Hz (default 2.45e9)
+%     'RxFrequency'  Hz (default 915e6 to avoid 2.4 GHz Wi-Fi interference)
 %     'TxFrequency'  Hz (default same as RxFrequency)
-%     'RxGain'       dB manual or [] AGC (default 35)
+%     'RxGain'       dB manual or [] AGC (default 45)
 %     'TxGain'       dB (default 55)
 %     'Seconds'      run duration in seconds (default 2)
 %     'Plot'         true (default) | false
@@ -33,7 +33,7 @@ if ~license('test', 'Communication_Toolbox')
 end
 
 opt = struct('Simulate', false, 'Serial', '', 'SampleRate', 4e6, 'SamplesPerSymbol', 4, ...
-             'RxFrequency', 2.45e9, 'TxFrequency', [], 'RxGain', 35, 'TxGain', 55, ...
+             'RxFrequency', 915e6, 'TxFrequency', [], 'RxGain', 45, 'TxGain', 55, ...
              'Seconds', 2, 'Plot', true, 'Channel', struct('Delay', 400, 'Loss', 20, ...
              'NoiseDb', -65, 'FrequencyOffset', 650));
 opt = parse_options(opt, varargin);
@@ -69,12 +69,76 @@ frameSyms = frameBitsLen / 2;
 framesPerBlock = 60;
 samplesPerBlock = framesPerBlock * frameSyms * sps;        % 22320 samples/block
 
-link = sdr_link(struct('Simulate', opt.Simulate, 'Serial', opt.Serial, 'SampleRate', opt.SampleRate, ...
-                       'RxFrequency', opt.RxFrequency, 'TxFrequency', opt.TxFrequency, ...
-                       'RxGain', opt.RxGain, 'TxGain', opt.TxGain, 'Tx', true, 'Stream', true, ...
-                       'Channel', opt.Channel));
-cleanup = onCleanup(link.close);
-fs = link.get('SampleRate');
+hFig = [];
+if opt.Plot
+    hFig = figure('Name', 'OmniCoreSDR QPSK Transceiver');
+    hConst = subplot(1, 2, 1, 'Parent', hFig);
+    hSpec = subplot(1, 2, 2, 'Parent', hFig);
+end
+
+expectedBitsMap = containers.Map('KeyType', 'double', 'ValueType', 'any');
+sentFrames = 0;
+framesDecoded = 0;
+bitErrors = 0;
+bitCount = 0;
+evmSumSq = 0;
+evmN = 0;
+messages = {};
+
+if opt.Simulate
+    link = sdr_link(struct('Simulate', true, 'Serial', opt.Serial, 'SampleRate', opt.SampleRate, ...
+                           'RxFrequency', opt.RxFrequency, 'TxFrequency', opt.TxFrequency, ...
+                           'RxGain', opt.RxGain, 'TxGain', opt.TxGain, 'Tx', true, 'Stream', true, ...
+                           'Channel', opt.Channel));
+    cleanup = onCleanup(link.close); %#ok<NASGU>
+    fs = link.get('SampleRate');
+    rxBlocks = {};
+else
+    dev = omnicore.Device(opt.Serial, 'SampleRate', opt.SampleRate, 'RxChannels', 1, 'TxChannels', 1, ...
+                          'RxFrequency', opt.RxFrequency, 'TxFrequency', opt.TxFrequency, ...
+                          'RxBandwidth', max(200e3, 0.8 * opt.SampleRate), ...
+                          'TxBandwidth', max(200e3, 0.8 * opt.SampleRate), ...
+                          'TxGain', opt.TxGain);
+    if isempty(opt.RxGain)
+        dev.RxGainMode = 'slow';
+    else
+        configure(dev, 'RxGainMode', 'manual', 'RxGain', opt.RxGain);
+    end
+    cleanupDev = onCleanup(@() delete(dev)); %#ok<NASGU>
+    cleanupTx = onCleanup(@() safeStopTransmit(dev)); %#ok<NASGU>
+    fs = dev.SampleRate;
+
+    % Build seamless periodic super-frame (>= 65472 samples so TX stays continuous via transmitRepeat)
+    nCycFrames = 180;
+    cycBits = [];
+    for f = 1:nCycFrames
+        seq = f - 1;
+        msgText = sprintf('%s%03d!', payloadStr, mod(seq, 1000));
+        seqBits = intToBits(seq, 16);
+        payloadCrc = crcGen([seqBits; bytesToBits(uint8(msgText))]);
+        cycBits = [cycBits; preambleBits; payloadCrc]; %#ok<AGROW>
+        expectedBitsMap(seq) = [seqBits; bytesToBits(uint8(msgText))];
+    end
+    cycSym = qpskMod(cycBits);
+    cycFilt = 0.55 * txFilter([cycSym; cycSym]);
+    cycLen = numel(cycSym) * sps;
+    txWave = cycFilt(cycLen + (1:cycLen));
+    txWave = txWave / max(1, max(abs(txWave)) / 0.8);
+
+    nCap = max(2 * cycLen, round(opt.Seconds * fs));
+    sentFrames = ceil(nCap / (frameSyms * sps));
+    transmitRepeat(dev, single(txWave));
+    pause(0.15);
+    rxAll = double(receive(dev, nCap));
+    stopTransmit(dev);
+    rxAll = rxAll - mean(rxAll);
+
+    nFullBlocks = floor(numel(rxAll) / samplesPerBlock);
+    rxBlocks = cell(nFullBlocks, 1);
+    for bIdx = 1:nFullBlocks
+        rxBlocks{bIdx} = rxAll((bIdx - 1) * samplesPerBlock + (1:samplesPerBlock));
+    end
+end
 
 coarseFreq = comm.CoarseFrequencyCompensator('Modulation', 'QPSK', 'SampleRate', fs, ...
                                              'FrequencyResolution', 5);
@@ -83,64 +147,54 @@ carrierSync = comm.CarrierSynchronizer('Modulation', 'QPSK', 'SamplesPerSymbol',
                                        'DampingFactor', 0.707, 'NormalizedLoopBandwidth', 0.005);
 preambleDet = comm.PreambleDetector(refPreambleSym, 'Threshold', 8);
 
-hFig = [];
-if opt.Plot
-    hFig = figure('Name', 'OmniCoreSDR QPSK Transceiver');
-    hConst = subplot(1, 2, 1, 'Parent', hFig);
-    hSpec = subplot(1, 2, 2, 'Parent', hFig);
-end
-
-link.start();
-t0 = link.now() + round(0.15 * fs);
-txNext = t0;
-rxCursor = t0;
 carrySym = complex(zeros(0, 1));
-expectedBitsMap = containers.Map('KeyType', 'double', 'ValueType', 'any');
-
-sentFrames = 0;
-framesDecoded = 0;
-bitErrors = 0;
-bitCount = 0;
-evmSumSq = 0;
-evmN = 0;
-messages = {};
 blockIdx = 0;
-minBlocks = 5;
 tWall = [];
 
-while isempty(tWall) || blockIdx < minBlocks || toc(tWall) < opt.Seconds
+if opt.Simulate
+    link.start();
+    t0 = link.now() + round(0.15 * fs);
+    txNext = t0;
+    rxCursor = t0;
+    minBlocks = 5;
+    tWall = [];
+end
+
+while (opt.Simulate && (isempty(tWall) || blockIdx < minBlocks || toc(tWall) < opt.Seconds)) || ...
+      (~opt.Simulate && blockIdx < numel(rxBlocks))
     blockIdx = blockIdx + 1;
-    % Generate one block of QPSK frames
-    txBits = [];
-    for f = 1:framesPerBlock
-        seq = sentFrames;
-        sentFrames = sentFrames + 1;
-        msgText = sprintf('%s%03d!', payloadStr, mod(seq, 1000));
-        msgBits = bytesToBits(uint8(msgText));
-        seqBits = intToBits(seq, 16);
-        payloadCrc = crcGen([seqBits; msgBits]);
-        txBits = [txBits; preambleBits; payloadCrc]; %#ok<AGROW>
-        expectedBitsMap(seq) = [seqBits; msgBits];
-    end
-    txSym = qpskMod(txBits);
-    txWave = 0.55 * txFilter(txSym);
-    txWave = txWave / max(1, max(abs(txWave)) / 0.8);
+    if opt.Simulate
+        txBits = [];
+        for f = 1:framesPerBlock
+            seq = sentFrames;
+            sentFrames = sentFrames + 1;
+            msgText = sprintf('%s%03d!', payloadStr, mod(seq, 1000));
+            msgBits = bytesToBits(uint8(msgText));
+            seqBits = intToBits(seq, 16);
+            payloadCrc = crcGen([seqBits; msgBits]);
+            txBits = [txBits; preambleBits; payloadCrc]; %#ok<AGROW>
+            expectedBitsMap(seq) = [seqBits; msgBits];
+        end
+        txSym = qpskMod(txBits);
+        txWave = 0.55 * txFilter(txSym);
+        txWave = txWave / max(1, max(abs(txWave)) / 0.8);
 
-    % Schedule timed TX on block 1 (with 150 ms margin), then append contiguously
-    if blockIdx == 1
-        link.write(txWave, txNext);
+        if blockIdx == 1
+            link.write(txWave, txNext);
+        else
+            link.write(txWave, []);
+        end
+        txNext = txNext + numel(txWave);
+
+        if blockIdx == 1
+            continue
+        end
+
+        [rxRaw, ~] = link.window(rxCursor, samplesPerBlock);
+        rxCursor = rxCursor + samplesPerBlock;
     else
-        link.write(txWave, []);
+        rxRaw = rxBlocks{blockIdx};
     end
-    txNext = txNext + numel(txWave);
-
-    % Keep TX 1 block ahead on block 1 so channel delay + filter group delay settle cleanly
-    if blockIdx == 1
-        continue
-    end
-
-    [rxRaw, ~] = link.window(rxCursor, samplesPerBlock);
-    rxCursor = rxCursor + samplesPerBlock;
 
     % Baseband Rx processing chain (Zynq Radio QPSK Receiver architecture)
     rxFilt = rxFilter(rxRaw);
@@ -255,4 +309,13 @@ function vals = bitsToIntMatrix(bits, width)
 M = reshape(double(bits), width, []);
 w = 2 .^ (width - 1:-1:0);
 vals = (w * M).';
+end
+
+function safeStopTransmit(dev)
+try
+    if isOpen(dev) && isTransmitting(dev)
+        stopTransmit(dev);
+    end
+catch
+end
 end

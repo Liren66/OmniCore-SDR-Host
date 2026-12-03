@@ -27,9 +27,11 @@
 %   doc                     - Open the reference pages: omnicore.doc, omnicore.doc('fir')
 %
 % Examples (in the examples folder next to +omnicore):
-%   Base MATLAB:
-%     fm_radio, fm_loopback, video_link, sdr_scope, rx_spectrum, tx_tone_repeat,
+%   Base MATLAB (no extra toolboxes required):
+%     fm_radio, fm_loopback, video_link, sdr_scope, fmcw_radar_demo,
+%     tx_rx_sweep_characterization, rx_spectrum, tx_tone_repeat,
 %     duplex_system_objects, timed_burst_loopback, simulink_duplex_example
-%   Communications Toolbox (Xilinx Zynq-Based Radio style & hardware features):
+%   Communications, LTE, WLAN & 5G Toolboxes (Zynq-Based Radio style & hardware features):
 %     qpsk_transceiver, freq_offset_calibration, ofdm_transceiver, adsb_receiver,
-%     fir_filter_demo, hop_wideband_sweep, two_channel_doa
+%     fir_filter_demo, hop_wideband_sweep, two_channel_doa, fhss_transceiver,
+%     lte_image_transceiver, wlan_beacon_transceiver, nr5g_dl_transceiver

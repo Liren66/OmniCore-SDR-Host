@@ -19,7 +19,7 @@ function r = lte_image_transceiver(varargin)
 %                        'R.6' (7.68 MSPS, 5 MHz 64QAM), 'R.7' (15.36 MSPS, 10 MHz 64QAM)
 %     'Image'            image file path readable by imread (default 'peppers.png')
 %     'MaxDim'           maximum width/height after resizing for compact capture (default 64)
-%     'RxFrequency'      Hz (default 2.45e9)
+%     'RxFrequency'      Hz (default 915e6; set e.g. 2.45e9 if antenna matches)
 %     'TxFrequency'      Hz (default same as RxFrequency)
 %     'RxGain'           dB manual RX gain (default 35)
 %     'TxGain'           dB TX gain (default 45)
@@ -40,8 +40,8 @@ if ~license('test', 'LTE_Toolbox')
 end
 
 opt = struct('Simulate', false, 'Serial', '', 'Rmc', 'R.3', 'Image', 'peppers.png', ...
-             'MaxDim', 64, 'RxFrequency', 2.45e9, 'TxFrequency', [], 'RxGain', 35, ...
-             'TxGain', 45, 'CellId', 17, 'SnrDb', 22, 'FrequencyOffset', 650, ...
+             'MaxDim', 64, 'RxFrequency', 915e6, 'TxFrequency', [], 'RxGain', 45, ...
+             'TxGain', 55, 'CellId', 17, 'SnrDb', 22, 'FrequencyOffset', 650, ...
              'Delay', 4500, 'Plot', true);
 opt = parse_options(opt, varargin);
 if isempty(opt.TxFrequency)

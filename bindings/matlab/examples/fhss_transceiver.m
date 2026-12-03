@@ -183,14 +183,23 @@ else
               fs, dwellTicks, size(txHopBursts, 1));
     end
 
+    if ~status(dev).TimeValid
+        dev.TimeSource = 'internal';
+        setTime(dev, 0, 'AtNextPPS', true);
+        tWait = tic;
+        while ~status(dev).TimeValid && toc(tWait) < 1.5
+            pause(0.05);
+        end
+    end
+
     cycleLen = numel(txCycleWave);
     nCycles = max(3, ceil(70000 / cycleLen));
     txFull = repmat(single(txCycleWave), nCycles, 1);
 
     rx = rxStream(dev, 'BufferBytes', 64 * 2^20, 'Timeout', 2);
     tx = txStream(dev, 'Timeout', 2);
-    tArmSec = time(dev) + 0.15;
-    tArmTicks = round(tArmSec * fs);
+    tArmTicks = double(timeTicks(dev)) + round(0.18 * fs);
+    tArmSec = tArmTicks / fs;
 
     start(rx, 'StartTime', tArmSec);
     write(tx, txFull, 'StartTime', tArmSec, 'EndBurst', true);
@@ -211,8 +220,10 @@ else
         got = got + nTake;
     end
 
+    stPre = hopStatus(dev);
+    completedHops = double(stPre.CompletedHops);
     st = hopStop(dev);
-    completedHops = double(st.CompletedHops);
+    completedHops = max(completedHops, double(st.CompletedHops));
     stop(tx);
     stop(rx);
 
@@ -325,7 +336,11 @@ if opt.Plot
     plot(tMs, freqs(hopSeq) / 1e6, '-o', 'LineWidth', 1.4, 'MarkerSize', 6);
     if opt.Simulate && ~isempty(opt.JammerChannel)
         hold on;
-        yline(freqs(opt.JammerChannel) / 1e6, '--r', sprintf('Jammer Ch %d', opt.JammerChannel));
+        jf = freqs(opt.JammerChannel) / 1e6;
+        xl = xlim;
+        plot(xl, [jf jf], '--r', 'LineWidth', 1.2);
+        text(xl(1) + 0.02 * diff(xl), jf, sprintf(' Jammer Ch %d', opt.JammerChannel), ...
+             'Color', 'r', 'VerticalAlignment', 'bottom', 'FontSize', 9);
         hold off;
     end
     grid on; xlabel('Time (ms)'); ylabel('RF Frequency (MHz)');

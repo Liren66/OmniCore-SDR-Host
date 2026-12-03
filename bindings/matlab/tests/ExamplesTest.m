@@ -60,8 +60,24 @@ classdef ExamplesTest < matlab.unittest.TestCase
             tc.verifyEmpty(findall(0, 'Type', 'figure', 'Name', 'OmniCoreSDR scope (simulated)'));
         end
 
+        function fmcwRadarExtractsRangeAndDelay(tc)
+            r = fmcw_radar_demo('Simulate', true, 'Plot', false);
+            tc.verifyEqual(r.DelaySamples, 24, 'AbsTol', 2.0);
+            tc.verifyEqual(r.PeakRangeM, 117.1, 'AbsTol', 10.0);
+            tc.verifyGreaterThan(r.SnrDb, 30);
+        end
+
+        function txRxSweepMeasuresLinearity(tc)
+            r = tx_rx_sweep_characterization('Simulate', true, 'Plot', false);
+            tc.verifyEqual(numel(r.TxGainDb), 9);
+            tc.verifyEqual(r.LinearSlopeDbPerDb, 1.0, 'AbsTol', 0.12);
+            tc.verifyGreaterThan(max(r.SnrDb), 40);
+            tc.verifyGreaterThan(max(r.SfdrDb), 60);
+        end
+
         function examplesNeedOnlyMatlab(tc)
-            for name = {'fm_radio', 'fm_loopback', 'video_link', 'sdr_scope'}
+            for name = {'fm_radio', 'fm_loopback', 'video_link', 'sdr_scope', ...
+                        'fmcw_radar_demo', 'tx_rx_sweep_characterization'}
                 [~, products] = matlab.codetools.requiredFilesAndProducts(fullfile(tc.Folder, [name{1}, '.m']));
                 tc.verifyEqual({products.Name}, {'MATLAB'}, name{1});
             end

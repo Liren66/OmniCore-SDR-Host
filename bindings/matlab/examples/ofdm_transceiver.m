@@ -10,7 +10,7 @@ function r = ofdm_transceiver(varargin)
 %     'Simulate'     false (default) | true
 %     'Serial'       device serial number (default '')
 %     'SampleRate'   Hz (default 4e6)
-%     'RxFrequency'  Hz (default 2.45e9)
+%     'RxFrequency'  Hz (default 915e6 to avoid 2.4 GHz Wi-Fi interference)
 %     'TxFrequency'  Hz (default same as RxFrequency)
 %     'RxGain'       dB (default 35)
 %     'TxGain'       dB (default 55)
@@ -27,8 +27,8 @@ if ~license('test', 'Communication_Toolbox')
     error('omnicore:MissingToolbox', 'ofdm_transceiver requires Communications Toolbox');
 end
 
-opt = struct('Simulate', false, 'Serial', '', 'SampleRate', 4e6, 'RxFrequency', 2.45e9, ...
-             'TxFrequency', [], 'RxGain', 35, 'TxGain', 55, 'Modulation', 'QPSK', ...
+opt = struct('Simulate', false, 'Serial', '', 'SampleRate', 4e6, 'RxFrequency', 915e6, ...
+             'TxFrequency', [], 'RxGain', 45, 'TxGain', 55, 'Modulation', 'QPSK', ...
              'Seconds', 1.5, 'Plot', true, ...
              'Channel', struct('Delay', 500, 'Loss', 24, 'NoiseDb', -60, 'FrequencyOffset', 950));
 opt = parse_options(opt, varargin);
@@ -114,6 +114,7 @@ for b = 1:nBursts
     tb = t0 + (b - 1) * round(0.08 * fs);
     link.write(frameWave, tb);
     rx = link.window(tb, frameLen + 2000);
+    rx = rx - mean(rx);
 
     % 1) Timing acquisition via matched filter against known STF
     [xc, lags] = xcorr(rx, stfWave);

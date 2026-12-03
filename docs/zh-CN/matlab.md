@@ -89,35 +89,76 @@ help omnicore                 % 包内容列表
 
 工具箱文件夹在路径上时，这些页面也出现在帮助浏览器首页的“补充软件”（Supplemental Software）中，由文件夹里的 `info.xml` 注册。
 
+## 版本与平台兼容性
+
+MATLAB 工具箱代码保持 **R2018a+** 语法兼容（不使用 `arguments` 块、`Name=Value` 或 `yline` 等新特性），MEX 网关采用 `-R2018a` 交错复数 C API。
+
+| 维度 | 兼容范围 | 说明 |
+|---|---|---|
+| 核心接口（`+omnicore`、Simulink、基础例程） | **MATLAB R2018a+** | 无需任何附加工具箱即可运行。 |
+| 预编译 `.mltbx` / `.zip` | **Windows x64 / Linux x86_64：** R2023b–R2025a+ 实测通过（通常兼容到 R2018a；老系统若遇运行库差异可运行 `build_omnicore_mex` 本机重编）<br>**macOS Apple Silicon (`maca64`)：** **R2023b+** | CI 使用 MATLAB R2023b + VS2022（Win64）/ Ubuntu 22.04 `glibc 2.35`（Linux）/ Apple Silicon（macOS）构建。不支持 Intel macOS 与 MATLAB Online。 |
+| 进阶通信/标准例程依赖 | `Communication_Toolbox`（9 个通信/硬件例程）、`LTE_Toolbox`（`lte_image_transceiver`）、`WLAN_System_Toolbox`（`wlan_beacon_transceiver`）、`5G_Toolbox`（`nr5g_dl_transceiver`） | 所有例程均带 `'Simulate', true` 软模拟信道，可先不接设备跑通算法再上板卡实测。 |
+| 从旧版升级 | 请在 **主页 → 附加功能 → 管理附加功能** 中卸载早期测试版 **`OmniCore SDR Support for MATLAB`** | 若未卸载，旧版 `+omnicore/Device.m` 在路径上会遮盖新版工具箱，导致报 `SampleRate 为无法识别的参数`。 |
+
 ## 示例
 
-`examples/` 里的应用示例都可以用 `'Simulate', true` 在不接设备时运行（软件模拟信道：延迟、衰减、本振差、噪声、ADC 限幅），只用 MATLAB 本体：
+`examples/` 中的所有应用与射频测试例程都支持 `'Simulate', true` 离线仿真与实机运行。进行单板 `TX1` → `RX1` 自发自收时，请串联 **20–30 dB 固定衰减器**（或接短距天线）；多数数字环回例程默认中心频率为 `915e6` Hz（`fm_loopback` / `video_link` 默认 `433.92e6` Hz），以避开室内 2.4 GHz Wi-Fi 突发干扰。
 
-| 文件 | 内容 |
-|---|---|
-| `fm_radio.m` | 调频广播收音机：偏置调谐、多相抽取、鉴相解调、去加重，实时播放并显示射频与 MPX 频谱 |
-| `fm_loopback.m` | FM 自发自收：同一循环里全双工收发，结束时对齐收发音频，给出端到端延迟和音频信噪比 |
-| `video_link.m` | 数字视频传输：JPEG 帧装进 QPSK 突发（Zadoff-Chu 前导、频偏估计、导频相位跟踪、校验和），按硬件时间定时发射、从 RX 流截取解码。默认 433.92 MHz：2.4 GHz 空中收发会被 Wi-Fi 帧打断 |
-| `sdr_scope.m` | 简易示波器与频谱仪：边沿触发、I/Q / 幅度 / 相位、平均与峰值保持，界面上实时改频率、采样率、增益 |
-| `rx_spectrum.m` | 采集 1e6 样点，画 RX1 频谱 |
-| `tx_tone_repeat.m` | 后台循环发射单音 10 s |
-| `duplex_system_objects.m` | `Receiver` + `Transmitter` 帧式全双工，运行中改频率 |
-| `timed_burst_loopback.m` | 定时 TX 突发 + 定时 RX，测回环延迟（需要 TX1 → 衰减器 → RX1） |
-| `simulink_duplex_example.m` | 用脚本搭建并运行 Simulink 全双工模型 |
+### 基础 MATLAB 例程与射频测试工具（零附加工具箱）
 
-以下 9 个示例依赖 **Communications Toolbox**（`lte_image_transceiver.m` 另依赖 **LTE Toolbox**，参考 MathWorks *Communications Toolbox Support Package for Xilinx Zynq-Based Radio* 设计并结合 OmniCoreSDR 新硬件特性），同样全部支持 `'Simulate', true`：
+| 文件 | 内容 | `OMNICORE68AA950A`（R2025a）实测 |
+|---|---|---|
+| `fm_radio.m` | 调频广播收音机：偏置调谐、多相抽取、鉴相解调、去加重，实时播放并显示射频与 MPX 频谱 | 仿真与实机通过 |
+| `fm_loopback.m` | FM 自发自收：同一循环全双工收发，结束时对齐收发音频，报告端到端延迟与音频信噪比 | 仿真与实机通过 |
+| `video_link.m` | 数字视频传输：JPEG 帧装入 QPSK 突发（`433.92 MHz`），Zadoff-Chu 同步、频偏与导频相位跟踪 | 仿真与实机通过 |
+| `sdr_scope.m` | 简易示波器与频谱仪：边沿触发、I/Q / 幅度 / 相位、平均与峰值保持，界面实时调参 | 仿真与实机通过 |
+| `fmcw_radar_demo.m` | 线性调频（FMCW）脉冲压缩雷达（20 MHz 扫频，32 组 chirp）：去斜频匹配滤波测回环延迟（样点/纳秒）、距离旁瓣与二维距离-多普勒谱 | 延迟 `39.0 samp`（`1269.5 ns`），SNR `69.9 dB` |
+| `tx_rx_sweep_characterization.m` | 单 `RxStream` + `transmitRepeat` 扫 `TxGain`（`20:5:60` dB）：实测接收 dBFS、增益斜率、SNR、SFDR 与本振泄漏 | `9` 档，斜率 `0.95 dB/dB`，maxSNR `32.9 dB`，maxSFDR `37.5 dBc` |
+| `rx_spectrum.m` / `tx_tone_repeat.m` / `duplex_system_objects.m` / `timed_burst_loopback.m` / `simulink_duplex_example.m` | 单功能入门脚本：频谱采集、背景单音循环发射、System object 全双工、定时突发测延迟、Simulink 脚本建库运行 | 仿真与实机通过 |
 
-| 文件 | 内容 |
-|---|---|
-| `qpsk_transceiver.m` | QPSK 端到端收发器：Barker-13 帧同步、根升余弦成形/匹配滤波、粗/细载波与符号定时同步、四相模糊消除、CRC-16 与 BER/EVM |
-| `freq_offset_calibration.m` | 连续复单音发射与收发载波频偏标定（Hz 与 ppm）、SNR、6 级时钟链及参考锁相状态查看 |
-| `ofdm_transceiver.m` | 导频辅助 CP-OFDM（`QPSK` / `16QAM`）：`comm.OFDMModulator`/`Demodulator`、Schmidl-Cox 频偏估计、LS 信道均衡与导频相位跟踪 |
-| `adsb_receiver.m` | 1090 MHz Mode-S 扩展电文（DF17）12 MSPS PPM 解码、CRC-24 校验、ICAO 24 位地址、航班号与高度解析 |
-| `fir_filter_demo.m` | 设计线性相位 FIR、解析 ADI `.ftr`、用 `omnicore.quantizeFir` 量化后写入 AD9361 硬件 FIR，实测对比开/关带外抑制 |
-| `hop_wideband_sweep.m` | FPGA Fastlock 宽带高速扫频：`hopPrepare`（冷校准 + `RxRaw` 缓存秒复载）、时间戳切片拼接频谱及运行中 `hopSetTiming` 无缝热切 |
-| `two_channel_doa.m` | 双通道相干接收校准与 Bartlett / MUSIC 到达角估计（可结合 `omnicore.multiSync` 扩展到多板阵列） |
-| `fhss_transceiver.m` | 跳频扩频（FHSS）全双工通信收发：TX/RX 同步 Fastlock 跳频、Zadoff-Chu 逐跳相位跟踪、跨跳交织、Viterbi FEC 抗窄带干扰与 CRC-16 |
-| `lte_image_transceiver.m` | 3GPP LTE 下行图像收发（`lteRMCDLTool`、频偏校正、小区搜索、OFDM 解调、信道估计、PBCH/MIB、PDSCH 与 DL-SCH Turbo 译码、PSNR/EVM/BER），需 **LTE Toolbox** |
+### Communications、LTE、WLAN 与 5G NR 标准及硬件特性例程
+
+参考 MathWorks *Communications Toolbox Support Package for Xilinx Zynq-Based Radio* 设计，结合 OmniCoreSDR 硬件能力：
+
+| 文件 | 所需工具箱 | 内容 | `OMNICORE68AA950A`（R2025a）实测 |
+|---|---|---|---|
+| `qpsk_transceiver.m` | Communications | 端到端 QPSK：`transmitRepeat` 连续发、Barker-13 帧头、RRC 滤波、Gardner/PLL 同步、四相模糊消除、CRC-16 | `21479` 帧全解，**BER = 0**（309 万比特），EVM `-14.2 dB` |
+| `freq_offset_calibration.m` | Communications | 复单音测收发载波频偏（Hz 与 ppm）、SNR、6 级时钟链及参考锁定状态 | 频偏 `-0.03 Hz`，SNR `34.9 dB` |
+| `ofdm_transceiver.m` | Communications | 导频辅助 CP-OFDM（`QPSK` / `16QAM`）、Schmidl-Cox 同步、LS 信道均衡与导频相位跟踪 | `6/6` 帧全解，**BER = 0**，EVM `-19.7 dB`，CFO `14.8 Hz` |
+| `adsb_receiver.m` | Communications | 1090 MHz Mode-S DF17 PPM 解码（12 MSPS）：CRC-24 校验、ICAO、航班号与高度解析 | 仿真解码 `337` 包 |
+| `fir_filter_demo.m` | Communications（仿真另需 DSP） | 设计 RRC、解析 `.ftr`、`omnicore.quantizeFir` 量化并加载进 AD9361 硬件 FIR，实测对比阻带抑制 | 阻带抑制提升 `27.1 dB`，64 抽头 |
+| `hop_wideband_sweep.m` | Communications | FPGA Fastlock 宽带高速扫频（`hopPrepare` + `RxRaw` 缓存秒复载）、PPS 定时对齐拼接、`hopSetTiming` 热切 | `111` 跳，冷 `0.10 s` / 缓存 `0.04 s` |
+| `two_channel_doa.m` | Communications | 2 通道 RX1/RX2 相干校准与 Bartlett / MUSIC 到达角空间谱估计 | Bartlett `-61.0°`，MUSIC `-61.0°` |
+| `fhss_transceiver.m` | Communications | TX/RX 同步 Fastlock 跳频扩频（8 信道）、Zadoff-Chu 跟踪、跨跳交织、Viterbi FEC 抗窄带干扰 | `8` 跳，**译码 BER = 0**，CRC `1`（2.4 GHz 实测第 3 跳遇真实 Wi-Fi 干扰仍零误码恢复） |
+| `lte_image_transceiver.m` | LTE + Comm | 3GPP LTE 下行图像收发（`lteRMCDLTool`、小区搜索、PBCH/MIB、PDSCH 与 Turbo 译码） | CellID `17`，BLER `0`，**BER = 0**，EVM `2.39%`，`PSNR = Inf dB` |
+| `wlan_beacon_transceiver.m` | WLAN + Comm | IEEE 802.11a/g Non-HT `CBW20`（20 MSPS）：L-STF/L-LTF 同步、相干校验、信道估计与 `wlanNonHTDataRecover` | `12` 包，**BER = 0**，EVM `-22.3 dB`，CFO `-24.0 Hz` |
+| `nr5g_dl_transceiver.m` | 5G + Comm | 3GPP 5G NR FR1 10 MHz 下行（`15 kHz` SCS，52 RB，`16QAM`）：全符号 CP-CFO、DM-RS 定时与 MMSE 均衡 | CellID `42`，`10` 时隙，**BER = 0**（32.4 万比特），EVM `1.86%` |
+
+```matlab
+% 建议先用 'Simulate', true 离线跑通，再接 20–30 dB 衰减器或天线实机测试：
+fmcw_radar_demo('Simulate', true);
+fmcw_radar_demo('RxFrequency', 915e6, 'Bandwidth', 20e6);
+
+tx_rx_sweep_characterization('RxFrequency', 915e6, 'TxGainList', 20:5:60, 'RxGain', 35);
+fhss_transceiver('DwellUs', 2000, 'GuardUs', 60, 'RxGain', 45, 'TxGain', 55);
+lte_image_transceiver('Rmc', 'R.3', 'RxFrequency', 915e6, 'RxGain', 45, 'TxGain', 55);
+wlan_beacon_transceiver('RxFrequency', 915e6, 'Mcs', 3, 'RxGain', 45, 'TxGain', 55);
+nr5g_dl_transceiver('RxFrequency', 915e6, 'Modulation', '16QAM', 'RxGain', 45, 'TxGain', 55);
+```
+
+### 实机运行截图（`OMNICORE68AA950A` + MATLAB R2025a）
+
+![5G NR FR1 下行实测](../images/matlab-hw-nr5g.png)
+
+![LTE 下行图像传输实测](../images/matlab-hw-lte-image.png)
+
+![IEEE 802.11a/g Non-HT OFDM 实测](../images/matlab-hw-wlan.png)
+
+![FHSS Fastlock 硬件跳频抗干扰实测](../images/matlab-hw-fhss.png)
+
+![FMCW 脉冲压缩雷达与延迟实测](../images/matlab-hw-fmcw-radar.png)
+
+![TX-RX 增益线性度与 SFDR 扫描实测](../images/matlab-hw-rf-sweep.png)
 
 ## 设备
 
