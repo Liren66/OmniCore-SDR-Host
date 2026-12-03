@@ -277,7 +277,9 @@ jobs:
           $dir=Join-Path $env:RUNNER_TEMP 'zip\omnicore-matlab'
           New-Item -ItemType Directory -Force $dir | Out-Null
           Copy-Item -Path build/stage/matlab/* -Destination $dir -Recurse -Force
-          Compress-Archive -Path $dir -DestinationPath "dist/omnicore-matlab-$env:VERSION-win64.zip" -Force
+          New-Item -ItemType Directory -Force dist | Out-Null
+          tar.exe -a -c -C (Join-Path $env:RUNNER_TEMP 'zip') -f "dist/omnicore-matlab-$env:VERSION-win64.zip" omnicore-matlab
+          if($LASTEXITCODE){throw 'tar zip failed'}
       - uses: actions/upload-artifact@v7
         with:
           path: dist/omnicore-matlab-${{ env.VERSION }}-win64.zip
@@ -293,6 +295,7 @@ jobs:
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
+      - uses: actions/checkout@v5
       # With archive: false the artifact name is the file name. skip-decompress keeps each file
       # as uploaded: without it download-artifact unpacks the MATLAB .zip files into folders and
       # the count below finds only the three OmniCoreHost files (v0.8.1 run, 2026-11-29).
