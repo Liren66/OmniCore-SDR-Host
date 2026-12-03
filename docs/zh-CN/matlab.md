@@ -22,7 +22,7 @@
 - 在 MATLAB“当前文件夹”中直接双击 **`OmniCoreSDR-<版本>.mltbx`** 即可安装（也可在命令行执行）：
 
 ```matlab
-matlab.addons.toolbox.installToolbox('OmniCoreSDR-1.0.1.mltbx');
+matlab.addons.toolbox.installToolbox('OmniCoreSDR-1.0.2.mltbx');
 omnicore.version()                      % Library、Header 版本一致
 omnicore.findDevices()                  % 列出已连接的设备
 ```

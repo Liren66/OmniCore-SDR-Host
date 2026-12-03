@@ -539,9 +539,13 @@ struct och::core::Stream {
 
     size_t frame_groups() const { return wire_bytes == 2 ? 2046 : 1364; }
 
-    // Bytes of one host ring block that hold samples: transfer_bytes rounded down to whole
-    // sample groups. 16384 is not a multiple of the 3- and 6-byte groups of 12-bit IQ.
-    size_t ring_block_bytes() const { return args.transfer_bytes - args.transfer_bytes % group; }
+    // Bytes of one host ring block that hold samples: the payload of one USB transfer
+    // (each 16 KiB framed block carries 16368 payload bytes, a multiple of every 2/3/4/6-byte
+    // sample group). Matching xfer_bytes keeps RX ring publishing 1:1 with USB transfers so
+    // the 16-byte frame headers do not accumulate a 1024-transfer sawtooth stall.
+    size_t ring_block_bytes() const {
+        return (xfer_bytes / och::dsp::frame_block_bytes) * och::dsp::frame_payload_bytes;
+    }
 
     // Application-thread side (stream_io.cpp), called by the C API after argument checks.
     // Return OCH_OK / OCH_TIMEOUT / OCH_STOPPED, or throw Failure.

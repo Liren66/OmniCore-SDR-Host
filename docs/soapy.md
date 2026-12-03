@@ -45,7 +45,7 @@ After Homebrew upgrades SoapySDR's minor version (e.g. 0.8 → 0.9), the plugin 
 **Plugin only** (OCH already installed, e.g. from the Linux package or Windows installer):
 
 ```bash
-cmake -S bindings/soapy -B build-soapy -DCMAKE_PREFIX_PATH=/opt/omnicore/1.0.1
+cmake -S bindings/soapy -B build-soapy -DCMAKE_PREFIX_PATH=/opt/omnicore/1.0.2
 cmake --build build-soapy -j
 ```
 

@@ -167,11 +167,12 @@ namespace {
         s->start();
 
         constexpr uint64_t t0 = 1000;
-        const auto remainder = uint16_t(frame_block_bytes / group - block_samples);
-        b.link->feed_rx(FakeLink::rx_block(frame_rx_time_valid | frame_rx_sob, 0, block_samples, t0, group));
-        b.link->feed_rx(FakeLink::rx_block(frame_rx_time_valid | frame_rx_eob, 1, remainder, t0 + block_samples, group));
+        constexpr uint16_t first = 2000;
+        constexpr uint16_t remainder = uint16_t(block_samples - first);
+        b.link->feed_rx(FakeLink::rx_block(frame_rx_time_valid | frame_rx_sob, 0, first, t0, group));
+        b.link->feed_rx(FakeLink::rx_block(frame_rx_time_valid | frame_rx_eob, 1, remainder, t0 + first, group));
         auto r = receive(*s);
-        CHECK(r.rc == OCH_OK && r.samples == frame_block_bytes / group && (r.meta.flags & OCH_META_END_OF_BURST));
+        CHECK(r.rc == OCH_OK && r.samples == block_samples && (r.meta.flags & OCH_META_END_OF_BURST));
 
         constexpr uint64_t t1 = 5000;
         b.link->feed_rx(FakeLink::rx_block(frame_rx_time_valid | frame_rx_sob | frame_rx_eob, 2, 4, t1, group));
@@ -349,9 +350,10 @@ namespace {
         second.device.destroy_stream(t);
     }
 
-    // 16384 is not a multiple of the 6-byte sample group: ring blocks carry 2730 whole samples.
+    // Each 16 KiB framed block holds 16368 payload bytes (block_samples = 2728 6-byte sample groups):
+    // ring blocks carry exact transfer payloads so neither RX nor TX restart prefill spills across blocks.
     void test_uneven_transfer_size() {
-        std::puts("[8] transfer size that is not a whole number of sample groups");
+        std::puts("[8] single-block transfer size and TX prefill alignment");
         using namespace och::dsp;
         {
             Bench b;
@@ -367,7 +369,7 @@ namespace {
             bool end = false;
             while (!end && total < 4u * block_samples) {
                 const auto r = receive(*s);
-                CHECK(r.rc == OCH_OK && r.samples > 0 && r.samples <= 16384 / group);
+                CHECK(r.rc == OCH_OK && r.samples == block_samples);
                 if (r.rc != OCH_OK) break;
                 CHECK(r.meta.epoch == 1 && r.meta.sample_index == total && r.meta.time_ticks == t0 + total);
                 total += r.samples;
@@ -378,7 +380,7 @@ namespace {
             b.device.destroy_stream(s);
         }
         {
-            // TX restart prefill: four ring blocks of zeros are whole samples too.
+            // TX restart prefill: four ring blocks of zeros fit 4 exact TX frame blocks with zero spill.
             Bench b;
             auto c = default_config();
             c.rx_mask = 0;
@@ -394,7 +396,7 @@ namespace {
             b.device.configure(c);
             och_event e{};
             CHECK(b.wait_event(OCH_EVENT_RECONFIGURED, &e));
-            const uint64_t zeros = 4 * (16384 / group);
+            const uint64_t zeros = 4u * block_samples;
             CHECK(std::string(e.message).find("tx_resumed=1") != std::string::npos);
             CHECK(std::string(e.message).find("tx_padding_samples=" + std::to_string(zeros) + " ") !=
                   std::string::npos);
@@ -411,6 +413,49 @@ namespace {
             b.device.destroy_stream(s);
         }
     }
+
+    // Continuous RX publishes 1:1 with each multi-block USB transfer without accumulating a 16-byte header deficit.
+    void test_rx_transfer_alignment() {
+        std::puts("[9] continuous RX 1:1 transfer-to-ring publishing");
+        using namespace och::dsp;
+        Bench b;
+        b.device.configure(default_config());
+        auto *s = b.device.create_stream<och_stream>(stream_args(OCH_RX));
+        s->start();
+
+        const uint64_t t0 = 0x200000000ULL;
+        const size_t xfer_samples = 3u * block_samples;
+        std::vector<uint8_t> xfer1;
+        for (uint16_t i = 0; i < 3; ++i) {
+            const auto blk = FakeLink::rx_block(frame_rx_time_valid | (i == 0 ? frame_rx_sob : 0),
+                                                i, block_samples, t0 + i * uint64_t(block_samples), group,
+                                                static_cast<uint8_t>(i + 1));
+            xfer1.insert(xfer1.end(), blk.begin(), blk.end());
+        }
+        b.link->feed_rx(xfer1);
+
+        auto r1 = receive(*s);
+        CHECK(r1.rc == OCH_OK && r1.samples == xfer_samples);
+        CHECK(r1.meta.time_ticks == t0 && r1.meta.sample_index == 0);
+        CHECK((r1.meta.flags & (OCH_META_START | OCH_META_HAS_TIME)) == (OCH_META_START | OCH_META_HAS_TIME));
+
+        std::vector<uint8_t> xfer2;
+        for (uint16_t i = 0; i < 3; ++i) {
+            const auto blk = FakeLink::rx_block(frame_rx_time_valid, static_cast<uint16_t>(3 + i),
+                                                block_samples, t0 + (3u + i) * uint64_t(block_samples), group,
+                                                static_cast<uint8_t>(4 + i));
+            xfer2.insert(xfer2.end(), blk.begin(), blk.end());
+        }
+        b.link->feed_rx(xfer2);
+
+        auto r2 = receive(*s);
+        CHECK(r2.rc == OCH_OK && r2.samples == xfer_samples);
+        CHECK(r2.meta.sample_index == xfer_samples && r2.meta.time_ticks == t0 + xfer_samples);
+        CHECK(!(r2.meta.flags & OCH_META_DISCONTINUITY));
+
+        s->stop(0);
+        b.device.destroy_stream(s);
+    }
 } // namespace
 
 int main() {
@@ -424,6 +469,7 @@ int main() {
     test_reconfigure();
     test_unplug();
     test_uneven_transfer_size();
+    test_rx_transfer_alignment();
     std::printf("FAKE LINK TEST: %s (%d failures)\n", failures ? "FAIL" : "PASS", failures);
     return failures ? 1 : 0;
 }

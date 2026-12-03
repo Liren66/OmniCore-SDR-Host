@@ -10,11 +10,11 @@ function outFile = package_omnicore_mltbx(toolboxDir, outputFile, varargin)
 %   TOOLBOXDIR before packaging.
 %
 %   Options:
-%     'Version'         semantic version string (default: read from omnicore.version(), else '1.0.1')
+%     'Version'         semantic version string (default: read from omnicore.version(), else '1.0.2')
 %     'MinimumRelease'  minimum MATLAB release string (default: 'R2018a')
 %
 %   Example:
-%       package_omnicore_mltbx('omnicore-matlab', 'OmniCoreSDR-1.0.1.mltbx', 'Version', '1.0.1')
+%       package_omnicore_mltbx('omnicore-matlab', 'OmniCoreSDR-1.0.2.mltbx', 'Version', '1.0.2')
 
 p = inputParser;
 p.addRequired('toolboxDir', @(s) ischar(s) || isstring(s));

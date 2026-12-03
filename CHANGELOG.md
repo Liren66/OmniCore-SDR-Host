@@ -2,6 +2,15 @@
 
 Features added in each release. For matching firmware versions see [Firmware Compatibility](docs/firmware-compatibility.md); for measured data see [Benchmarks](docs/benchmarks.md). The C ABI has been 1 throughout: new fields are always appended to the end of a struct or take over a previously reserved slot, and stay compatible with older callers through `struct_size`. New functions need a library that includes those exports.
 
+## 1.0.2 (2026-12-03)
+
+- **Framed RX ring block alignment (`Stream::ring_block_bytes`)**:
+  - Subtract the 16-byte UHSIF frame header per 16 KiB device block (`16368` payload bytes per block, e.g. `196,416 B` instead of `196,608 B` for default transfers) so continuous RX streams publish 1:1 with every completed USB transfer and TX zero prefill aligns to exact frame blocks.
+  - Eliminates the 1024-transfer sawtooth stall (~16.76 s periodic ~16 ms delivery pause / ~100.1% apparent rate drift in OnAir and other streaming clients at 4 MSPS) and cuts average RX buffering latency in half.
+- **Multi-board sync & MATLAB packaging fixes** (already on `main` since `1.0.1`):
+  - Route master `TRIG` through the `1:N` fanout buffer in both chain and common sync modes (`och sync`, examples, and wiring diagrams).
+  - Package a single universal `OmniCoreSDR-1.0.2.mltbx` MATLAB Add-On installer covering Linux, macOS, and Windows.
+
 ## 1.0.1 (2026-12-03)
 
 - **UHSIF `IDELAYE2` automatic training & RX PRBS-32 verification**:
