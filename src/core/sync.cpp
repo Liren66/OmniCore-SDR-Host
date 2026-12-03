@@ -177,7 +177,7 @@ void och::core::multi_sync(Device *const *devices, size_t n, const och_multi_syn
         och_sync_config c{};
         c.struct_size = sizeof c;
         c.ref_out = chain ? 1 : 0;             // every board forwards the chain
-        c.trig_out = chain ? (i == 0) : a.mcs; // COMMON: own TRIG -> own J1 for MCS
+        c.trig_out = (i == 0) && (chain || a.mcs); // master routes TRIG -> 1:N buffer -> all J1
         c.trig_width = 80;
         c.loopback = a.loopback;
         with(devices[i], [&](Device &d) {
@@ -222,7 +222,7 @@ void och::core::multi_sync(Device *const *devices, size_t n, const och_multi_syn
                         throw Failure(
                                 OCH_TIMEOUT,
                                 board_name(i) +
-                                        (chain ? ": no SYNC edges; wire the master's TRIG (J9) through a 1:N splitter to every board's AD9361_SYNC (J1)"
+                                        (chain ? ": no SYNC edges; wire the master's TRIG (J9) through a 1:N fanout buffer to every board's AD9361_SYNC (J1)"
                                                : ": no PPS edges on PPS_EXT"));
                     throw Failure(OCH_TIMEOUT, board_name(i) + ": reference not locked, interval " +
                                                        std::to_string(res[i].interval) + " cycles, expected " +
@@ -238,25 +238,20 @@ void och::core::multi_sync(Device *const *devices, size_t n, const och_multi_syn
     }
 
     // 3. AD9361 multi-chip synchronisation: steps on every board, SYNC_IN
-    //    pulses at steps 2 and 4 from the master TRIG (CHAIN) or every board's
-    //    TRIG at the same PPS edge (COMMON).
+    //    pulses at steps 2 and 4 from the master TRIG (J9) routed through a
+    //    1:N fanout buffer to every board's AD9361_SYNC (J1) in both modes.
     if (a.mcs) {
         for (unsigned step = 0; step <= 5; ++step) {
             g.all("mcs_step=" + std::to_string(step));
             if (step == 2 || step == 4) {
                 std::vector<uint32_t> before(n);
-                for (size_t i = 0; i < n; ++i) before[i] = chain ? g.status(i).sync_count : g.status(i).trig_count;
-                if (chain)
-                    g.cmd(0, "trig_pulse!");
-                else {
-                    after_pps_edge(g, now_ms() + 3000);
-                    g.all("trig_at_pps!");
-                }
-                const uint64_t deadline = now_ms() + (chain ? 500 : 2500);
+                for (size_t i = 0; i < n; ++i) before[i] = g.status(i).sync_count;
+                g.cmd(0, "trig_pulse!");
+                const uint64_t deadline = now_ms() + 500;
                 for (size_t i = 0; i < n; ++i) {
                     for (;;) {
                         const auto s = g.status(i);
-                        if ((chain ? s.sync_count : s.trig_count) == before[i] + 1) break;
+                        if (s.sync_count == before[i] + 1) break;
                         if (now_ms() > deadline) {
                             g.all("mcs_step=5");
                             throw Failure(OCH_TIMEOUT, board_name(i) + ": MCS step " + std::to_string(step) +

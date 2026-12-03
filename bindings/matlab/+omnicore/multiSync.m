@@ -6,8 +6,8 @@ function results = multiSync(devices, varargin)
 %   TickRate, TimeAtSync (uint64) and TimeAtSyncSeconds for each board.
 %
 %   Name-value options:
-%     'Mode'               'chain' (default: REF_OUT->10M_EXT + master TRIG->AD9361_SYNC) or
-%                          'common' (external 10 MHz + PPS shared by every board)
+%     'Mode'               'chain' (default: REF_OUT->10M_EXT + master TRIG->1:N buffer->J1) or
+%                          'common' (shared external 10 MHz + PPS; master TRIG->J1 if 'Mcs')
 %     'MasterExternalRef'  logical; in 'chain' mode, lock master to its own 10 MHz input
 %     'Mcs'                logical; run AD9361 multi-chip sync (default true)
 %     'Loopback'           logical; single-board self-test in 'chain' mode using internal TRIG

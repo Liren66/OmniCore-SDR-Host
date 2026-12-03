@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Two-board RF check of och_multi_sync. Wiring: master TX1 -> 2-way splitter -> RX1 of both
 // boards (equal cable lengths), plus the daisy-chain sync cables (master J13 -> slave J3,
-// master J9 -> splitter -> J1 of both boards).
+// master J9 -> 1:2 buffer -> J1 of both boards).
 //
 // The program configures both boards, runs och_multi_sync, transmits a periodic pseudo-random
 // QPSK sequence on master TX1 and captures RX1 on both boards starting at the same hardware

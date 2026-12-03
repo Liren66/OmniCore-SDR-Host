@@ -2,7 +2,7 @@
 // Synchronises two boards with och_multi_sync, then transmits the same tone on TX1 of both,
 // starting at the same hardware sample time, for viewing on an oscilloscope.
 //
-// Wiring: the daisy-chain sync cables (master J13 -> slave J3, master J9 -> 1:2 splitter ->
+// Wiring: the daisy-chain sync cables (master J13 -> slave J3, master J9 -> 1:2 buffer ->
 // J1 of both, equal lengths) and each board's TX1 to one scope channel, with equal cables.
 //
 // What to expect on the scope, if the boards are synchronised:

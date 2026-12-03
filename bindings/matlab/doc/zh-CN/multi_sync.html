@@ -10,7 +10,7 @@
 <div class="desc"><div class="syntax">res = omnicore.multiSync(devs, Name, Value, ...)</div>
 <p>对一组已打开并配置为相同参数（且已停止所有流）的 <code>omnicore.Device</code>（<code>devs(1)</code> 为主机）依次完成参考锁相检验、AD9361 MCS 与同步时间加载：</p>
 <ul>
-<li><code>'Mode'</code>：<code>'chain'</code>（主机 <code>REF_OUT</code> 级联至下级 <code>10M_EXT</code>，主机 <code>TRIG</code> 1:N 分路接所有板 <code>AD9361_SYNC</code>）或 <code>'common'</code>（共用外部 10 MHz 与共用 PPS，且每块板各自短接 <code>TRIG→SYNC</code>）</li>
+<li><code>'Mode'</code>：<code>'chain'</code>（主机 <code>REF_OUT</code> 级联至下级 <code>10M_EXT</code>，主机 <code>TRIG</code> 经 1:N 多路缓冲器接所有板高阻 <code>AD9361_SYNC</code>）或 <code>'common'</code>（共用外部 10 MHz 与共用 PPS；开启 <code>'Mcs'</code> 时同样由主机 <code>TRIG</code> 经多路缓冲器接所有板 <code>AD9361_SYNC</code>）</li>
 <li><code>'MasterExternalRef'</code>：<code>'chain'</code> 模式下是否也让主机锁定到自身 <code>10M_EXT</code></li>
 <li><code>'Mcs'</code>：是否执行 6 步 AD9361 MCS（默认 <code>true</code>）</li>
 <li><code>'Loopback'</code>：单板内部环回自测（使用内部 <code>TRIG→SYNC</code>，无外部线缆时建议设 <code>'Mcs', false</code>）</li>

@@ -39,8 +39,8 @@ namespace och::test {
         unsigned intervals_measured = 0;
     };
 
-    // The boards and what connects them. chain: board 0's TRIG output feeds every wired board's
-    // SYNC input. common: each board's TRIG feeds its own SYNC input.
+    // The boards and what connects them. In both chain and common modes, board 0's TRIG output
+    // feeds every wired board's SYNC input through a 1:N fanout buffer.
     class SyncBus {
     public:
         enum class Wiring { chain, common };
@@ -191,11 +191,7 @@ namespace och::test {
                 return;
             }
             if (!source.trig_out) return;
-            if (wiring == Wiring::common) {
-                sync_edge(source, at);
-                return;
-            }
-            if (i != 0) return; // only the master's TRIG is wired to the splitter
+            if (i != 0) return; // only the master's TRIG is wired to the 1:N buffer
             for (auto &b: boards)
                 if (b.sync_wired) sync_edge(b, at);
         }

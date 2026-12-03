@@ -11,7 +11,7 @@ The official images used by the README and `docs/`, kept as SVG diagrams and PNG
 | `sweep-hop.svg` | Time per full 70 MHz–6 GHz sweep: LO retune (0.8.1 and 0.9.0) versus hardware hopping (100 µs and 50 µs) | `sweep` / `hop_sweep` hardware tests on Windows 11, 2026-12-02 (OCH 0.9.0) |
 | `sweep-live-hop.png` | Live browser screenshot of `sweep_live.py` showing 70 MHz–6 GHz spectrum, waterfall, LO retune vs 50 µs hardware hopping comparison, and Dwell / Guard hot-switch controls | Real hardware capture (`OMNICORE68AA950A`, 61.44 MSPS, 50 µs / 20k hops/s), 2026-12-02 |
 | `timestamps.svg` | Timing of PPS alignment, timed RX, timed TX bursts, and events | `docs/timestamps.md`, FPGA `CH32H417_IP` 1.3 |
-| `multi-board-sync.svg` | Multi-board sync physical wiring: daisy chain (`J13 → J3`, `J9` 1-to-N splitter → `J1`) and common reference (`10 MHz → J3`, `1 PPS → J6`, `J9 → J1` MCS) | `docs/multi-board-sync.md` |
+| `multi-board-sync.svg` | Multi-board sync physical wiring: daisy chain (`J13 → J3`, master `J9` 1-to-N fanout buffer → `J1`) and common reference (`10 MHz → J3`, `1 PPS → J6`, master `J9` buffer → all `J1` for MCS) | `docs/multi-board-sync.md` |
 | `reconfigure.svg` | Pause, apply, and resume flow for runtime reconfiguration | `docs/architecture.md` |
 | `wire-format.svg` | packed12 / signed8 byte layout, application formats, 16 KiB framed blocks | `docs/iq8.md`, codec implementation |
 | `clock-tree.svg` | External 10 MHz, ADF4002, AD9361 clock chain, external LO, PPS monitoring | Device `clock status` / `adf4002_status` read-back |

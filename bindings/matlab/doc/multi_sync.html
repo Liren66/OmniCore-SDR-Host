@@ -10,7 +10,7 @@
 <div class="desc"><div class="syntax">res = omnicore.multiSync(devs, Name, Value, ...)</div>
 <p>Orchestrates reference lock verification, AD9361 Multi-Chip Sync (MCS), and simultaneous hardware time loading across one or more <code>omnicore.Device</code> handles (<code>devs(1)</code> is master). Configure every board identically and stop all streams before calling.</p>
 <ul>
-<li><code>'Mode'</code>: <code>'chain'</code> (master forwards <code>REF_OUT</code> → next board's <code>10M_EXT</code>, master <code>TRIG</code> → split 1:N to every board's <code>AD9361_SYNC</code>) or <code>'common'</code> (shared external 10 MHz + shared PPS + short <code>TRIG→SYNC</code> loopback jumper on each board)</li>
+<li><code>'Mode'</code>: <code>'chain'</code> (master forwards <code>REF_OUT</code> → next board's <code>10M_EXT</code>, master <code>TRIG</code> → 1:N fanout buffer to every board's high-Z <code>AD9361_SYNC</code>) or <code>'common'</code> (shared external 10 MHz + shared PPS; when <code>'Mcs'</code> is true, master <code>TRIG</code> also routes via 1:N fanout buffer to every board's <code>AD9361_SYNC</code>)</li>
 <li><code>'MasterExternalRef'</code>: logical, in <code>'chain'</code> mode lock master to its own <code>10M_EXT</code></li>
 <li><code>'Mcs'</code>: logical, run 6-step AD9361 baseband/RF clock sync (default <code>true</code>)</li>
 <li><code>'Loopback'</code>: logical, single-board self-test using internal <code>TRIG→SYNC</code> (set <code>'Mcs', false</code> without external cable)</li>

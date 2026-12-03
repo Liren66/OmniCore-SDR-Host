@@ -533,11 +533,13 @@ OCH_API int och_mcs_step(och_device *, uint32_t step);
  *  OCH_SYNC_CHAIN : no external reference needed. Master runs on its own
  *    40 MHz (or its J3 10 MHz with master_external_ref), every board forwards
  *    REF_OUT (J13) to the next board's 10M_EXT (J3); the master's TRIG (J9)
- *    is split 1:N to every board's AD9361_SYNC (J1), the master's own included.
+ *    is fanned out through a 1:N multi-output buffer (high-Z IO) to every
+ *    board's AD9361_SYNC (J1), the master's own included.
  *  OCH_SYNC_COMMON : every board gets the same 10 MHz on J3 and the same PPS
- *    on PPS_EXT (e.g. a multi-output rubidium / GPSDO). Time loads at a PPS
- *    edge; MCS pulses are each board's own TRIG at that PPS, which needs a
- *    short J9 -> J1 cable on every board.
+ *    on PPS_EXT (e.g. a multi-output rubidium / GPSDO) for lock check and
+ *    time load. When running MCS, the master's TRIG (J9) is routed through
+ *    a 1:N multi-output buffer to every board's AD9361_SYNC (J1) (omit when
+ *    mcs == 0).
  * Configure every board with the same och_config first and stop streams.
  * loopback (single-board test only): the master's SYNC counter and time base
  * use its internal TRIG, so no cable is needed; MCS pulses cannot reach the

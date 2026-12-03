@@ -6,9 +6,9 @@ Since OCH 0.7.0, `och sync` and `och_multi_sync()` can synchronize several OmniC
 
 ![Multi-board sync wiring: daisy chain and common reference](images/multi-board-sync.svg)
 
-**Daisy chain (default, `--mode chain`)**: no external reference needed. Connect `J13 REF_OUT` on each board to `J3 10M_EXT` on the next, and split the master's `J9 TRIG` through equal-length coax branches into `J1 AD9361_SYNC` on every board (including the master itself). The master runs free on its own 40 MHz; if a 10 MHz reference is connected to the master's `J3`, add `--master-ext-ref` and the whole chain follows it.
+**Daisy chain (default, `--mode chain`)**: no external reference needed. Connect `J13 REF_OUT` on each board to `J3 10M_EXT` on the next. Since `J1 AD9361_SYNC` is a high-impedance digital CMOS input (not a 50 Ω RF load), you do not need an RF power splitter — fan out the master's `J9 TRIG` through a 1-to-N multi-output logic/clock buffer and equal-length coax branches into `J1 AD9361_SYNC` on every board (including the master itself). The master runs free on its own 40 MHz; if a 10 MHz reference is connected to the master's `J3`, add `--master-ext-ref` and the whole chain follows it.
 
-**Common reference (`--mode common`)**: feed a shared 10 MHz distribution and 1 PPS distribution (e.g. rubidium clock or GPSDO) into `J3` and `J6 PPS_EXT` on every board. When running AD9361 MCS, also loop each board's own `J9 TRIG` to its own `J1 AD9361_SYNC` with a short cable.
+**Common reference (`--mode common`)**: feed a shared 10 MHz distribution and 1 PPS distribution (e.g. rubidium clock or GPSDO) into `J3` and `J6 PPS_EXT` on every board. When running AD9361 MCS, route the master's `J9 TRIG` through a 1-to-N multi-output fanout buffer and equal-length branches to every board's `J1 AD9361_SYNC` (do not loop each board's own `J9` to its own `J1`; omit this wiring when passing `--no-mcs`).
 
 ### SMA connector quick reference
 
@@ -16,8 +16,8 @@ Since OCH 0.7.0, `och sync` and `och_multi_sync()` can synchronize several OmniC
 |---|---|---|---|
 | `J3` (`10M_EXT`) | Input | 10 MHz reference | Locks the on-board 40 MHz VCXO via ADF4002 (slaves in chain; all boards in common mode) |
 | `J13` (`REF_OUT`) | Output | 10 MHz (40 MHz ÷ 4) | Feeds the next board's `J3` in daisy-chain mode |
-| `J9` (`TRIG`) | Output | FPGA sync / PPS pulse | Fans out via splitter to all `J1` in chain mode; loops to own `J1` for MCS in common mode |
-| `J1` (`AD9361_SYNC`) | Input | AD9361 MCS / sync edge | Receives MCS pulses and latches `start_time` in chain mode |
+| `J9` (`TRIG`) | Output | FPGA sync / PPS pulse | Fans out from the master via a 1:N multi-output buffer to all `J1` (chain mode, and common mode when running MCS) |
+| `J1` (`AD9361_SYNC`) | Input | AD9361 MCS / sync edge (high-Z IO) | Receives MCS pulses (both modes) and latches `start_time` in chain mode |
 | `J6` (`PPS_EXT`) | Input | 1 PPS edge | Latches `start_time` and monitors lock in common mode |
 | `J10` / `J11` | Input | External TX / RX LO (2 × RF) | Optional: phase-align carrier LOs across boards ([Reference Clock](reference-lo.md)) |
 
@@ -45,9 +45,9 @@ och sync off --devices MASTER,SLAVE1,SLAVE2         # turn off REF_OUT and TRIG
 
 `och_multi_sync()` runs the following steps in order; if any step fails, it reports exactly which board and which step:
 
-1. **Reference source**: in a daisy chain the master uses the internal reference and the slaves use external 10 MHz; with a common reference all boards use external 10 MHz. Every board enables REF_OUT; in a daisy chain only the master enables TRIG.
+1. **Reference source**: in a daisy chain the master uses the internal reference (or its `J3` 10 MHz with `--master-ext-ref`) and the slaves use external 10 MHz, with `REF_OUT` enabled on every board; with a common reference all boards use external 10 MHz with `REF_OUT` disabled. Only the master enables `TRIG` (always in a daisy chain; when MCS is enabled in common mode).
 2. **Lock check**: in a daisy chain, the master sends a TRIG every 100 ms, and each board measures the interval between consecutive SYNC edges with its own 40 MHz; it counts as locked after 3 consecutive intervals of 4000000 ± 1. With a common reference, the PPS interval is checked to be 40000000 ± 1. This check replaces the ADF4002 lock indicator, which the CPU cannot read.
-3. **AD9361 MCS**: all boards run steps 0–5 in turn; after steps 2 and 4 a SYNC pulse is sent and each board is confirmed to have received it.
+3. **AD9361 MCS**: all boards run steps 0–5 in turn; after steps 2 and 4 the master sends a SYNC pulse through the 1:N fanout buffer and every board confirms receipt on `J1`.
 4. **Load time**: all boards load `start_time` on the same TRIG edge (daisy chain) or the same PPS edge (common reference), then each board is checked for valid time with `time_last_pps == start_time`.
 5. **Continuous monitoring** (`--monitor`): the master keeps a periodic TRIG. `och sync status` shows each board's SYNC interval and the sample time of the most recent edge, which should be the same on every board.
 

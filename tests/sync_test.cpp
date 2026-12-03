@@ -39,22 +39,41 @@ namespace {
     }
 
     void test_common() {
-        std::puts("[2] COMMON, two boards, with MCS");
-        SyncRig rig(2, SyncBus::Wiring::common);
-        rig.bus.step = SyncBus::second / 2;
-        const auto a = SyncRig::args(OCH_SYNC_COMMON);
-        std::vector<och_multi_sync_result> r;
-        std::string why;
-        CHECK(rig.run(a, &r, &why) == OCH_OK);
-        if (!why.empty()) std::printf("  %s\n", why.c_str());
-        for (size_t i = 0; i < 2; ++i) {
-            CHECK(r[i].locked == 1 && r[i].interval == SyncBus::second && r[i].interval_error == 0);
-            CHECK(r[i].mcs_done == 1 && r[i].time_valid == 1 && r[i].time_at_sync == a.start_time);
-            const auto &b = rig.board(i);
-            CHECK(b.reference_source == 1 && b.ref_out == 0 && b.trig_out == 1 && b.time_source == "external");
-            CHECK(b.trig_count == 2 && b.sync_count == 2); // own TRIG at MCS steps 2 and 4
-            const auto commands = rig.commands(i);
-            CHECK(count_of(commands, "trig_at_pps!") == 2 && count_of(commands, "trig_pulse!") == 0);
+        std::puts("[2] COMMON, two boards, with MCS and without MCS");
+        {
+            SyncRig rig(2, SyncBus::Wiring::common);
+            rig.bus.step = SyncBus::second / 2;
+            const auto a = SyncRig::args(OCH_SYNC_COMMON);
+            std::vector<och_multi_sync_result> r;
+            std::string why;
+            CHECK(rig.run(a, &r, &why) == OCH_OK);
+            if (!why.empty()) std::printf("  %s\n", why.c_str());
+            for (size_t i = 0; i < 2; ++i) {
+                CHECK(r[i].locked == 1 && r[i].interval == SyncBus::second && r[i].interval_error == 0);
+                CHECK(r[i].mcs_done == 1 && r[i].time_valid == 1 && r[i].time_at_sync == a.start_time);
+                const auto &b = rig.board(i);
+                CHECK(b.reference_source == 1 && b.ref_out == 0 && b.time_source == "external");
+                CHECK(b.trig_out == (i == 0 ? 1u : 0u));
+                CHECK(b.trig_count == (i == 0 ? 2u : 0u) && b.sync_count == 2); // master TRIG -> 1:N buffer -> all J1
+                const auto commands = rig.commands(i);
+                CHECK(count_of(commands, "trig_pulse!") == (i == 0 ? 2u : 0u));
+                CHECK(count_of(commands, "trig_at_pps!") == 0);
+            }
+        }
+        {
+            SyncRig rig(2, SyncBus::Wiring::common);
+            rig.bus.step = SyncBus::second / 2;
+            auto a = SyncRig::args(OCH_SYNC_COMMON);
+            a.mcs = 0;
+            std::vector<och_multi_sync_result> r;
+            std::string why;
+            CHECK(rig.run(a, &r, &why) == OCH_OK);
+            if (!why.empty()) std::printf("  %s\n", why.c_str());
+            for (size_t i = 0; i < 2; ++i) {
+                CHECK(r[i].locked == 1 && r[i].mcs_done == 0 && r[i].time_valid == 1 && r[i].time_at_sync == a.start_time);
+                const auto &b = rig.board(i);
+                CHECK(b.trig_out == 0 && b.trig_count == 0 && b.sync_count == 0);
+            }
         }
     }
 
