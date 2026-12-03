@@ -16,7 +16,7 @@
 extern "C" {
 #endif
 #define OCH_ABI_VERSION 1u
-#define OCH_VERSION "0.9.1"
+#define OCH_VERSION "1.0.1"
 #define OCH_PPS_LOCK_TOLERANCE_PPM 1
 typedef struct och_device och_device;
 typedef struct och_stream och_stream;
@@ -683,6 +683,60 @@ OCH_API int och_hop_plan_set_timing(och_hop_plan *, uint32_t sample_rate_hz, dou
  * atomically on the next hop boundary (requires OC_HOP_ENGINE_AXI v1.1+ when running). */
 OCH_API int och_hop_set_timing(och_device *, double dwell_us, double guard_us, och_hop_timing *out_applied);
 OCH_API int och_hop_get_timing(och_device *, och_hop_timing *out_timing);
+
+/* ---------------------------------------------------------------------------
+ * UHSIF IDELAYE2 automatic training (CH32H417 -> FPGA TX path, global + per-bit)
+ * and hardware PRBS-32 RX link verification (FPGA -> CH32H417 RX path).
+ *
+ * Normal operation leaves all 38 IDELAYE2 lanes (0..31 DATA[0..31],
+ * 32..37 CS_n/WR_n/RD_n/OE_n/SEL[0..1]) at the verified power-on default (24)
+ * with zero flash persistence. Callers invoke training manually when needed.
+ * ------------------------------------------------------------------------- */
+enum {
+    OCH_UHSIF_DATA_LANES = 32u,
+    OCH_UHSIF_CTRL_LANES = 6u,
+    OCH_UHSIF_TOTAL_LANES = 38u,
+    OCH_UHSIF_TAP_COUNT = 32u,
+    OCH_UHSIF_DEFAULT_TAP = 24u
+};
+enum {
+    OCH_UHSIF_TRAIN_APPLY = 1u << 0,                    /* Program selected tap(s) into FPGA */
+    OCH_UHSIF_TRAIN_KEEP_DEFAULT_IF_ALL_PASS = 1u << 1, /* Keep tap 24 when 0..31 all pass */
+    OCH_UHSIF_TRAIN_CHECK_RX = 1u << 2                  /* Also run RX hardware PRBS-32 check */
+};
+typedef struct och_uhsif_delay_config {
+    uint32_t struct_size, capable, default_tap, per_bit, global_tap;
+    uint8_t lane_taps[38], pad[2];
+    uint32_t reserved[4];
+} och_uhsif_delay_config;
+typedef struct och_uhsif_train_args {
+    uint32_t struct_size;
+    uint32_t per_bit;          /* 0 = uniform tap for all 38 lanes; 1 = per-bit DATA[0..31] */
+    uint32_t blocks_per_tap;   /* 0 = default 32 blocks (512 KiB per tap) */
+    uint32_t verify_blocks;    /* 0 = default 64 blocks (1 MiB post-apply TX verification) */
+    uint32_t rx_verify_blocks; /* 0 = default 64 blocks (1 MiB RX PRBS-32 verification) */
+    uint32_t flags;            /* OCH_UHSIF_TRAIN_* bitmask */
+    uint32_t reserved[6];
+} och_uhsif_train_args;
+typedef struct och_uhsif_train_result {
+    uint32_t struct_size;
+    uint32_t per_bit, applied, verified, kept_default;
+    uint32_t global_pass_mask; /* Bit t = 1 iff tap t passed globally with 0 errors */
+    int32_t global_min_tap, global_max_tap, global_selected_tap;
+    uint32_t bit_pass_mask[32]; /* Bit t = 1 iff DATA[b] passed at tap t */
+    int32_t bit_min_tap[32], bit_max_tap[32];
+    uint8_t applied_taps[38], pad[2];
+    uint32_t verify_blocks, verify_hdr_errors, verify_word_errors, verify_err_mask;
+    uint32_t rx_checked, rx_passed, rx_blocks, rx_hdr_errors, rx_seq_errors, rx_word_errors, rx_err_mask;
+    uint32_t elapsed_ms;
+    uint32_t reserved[6];
+} och_uhsif_train_result;
+
+OCH_API void och_default_uhsif_train_args(och_uhsif_train_args *);
+OCH_API int och_uhsif_get_delay(och_device *, och_uhsif_delay_config *);
+OCH_API int och_uhsif_set_delay(och_device *, const och_uhsif_delay_config *);
+OCH_API int och_uhsif_reset_delay(och_device *);
+OCH_API int och_uhsif_train(och_device *, const och_uhsif_train_args *, och_uhsif_train_result *);
 #ifdef __cplusplus
 }
 #endif

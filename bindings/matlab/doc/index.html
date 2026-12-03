@@ -6,7 +6,7 @@
 <h1>OmniCoreSDR for MATLAB</h1>
 <p class="purpose">Use OmniCoreSDR from MATLAB and Simulink: capture, transmit, timed RX/TX, and full duplex</p>
 
-<p>OmniCoreSDR is based on the AD9361: 2 receive and 2 transmit channels, 70 MHz – 6 GHz, sample rates of 2.5 – 61.44 MSPS, with hardware timestamps and PPS time alignment. This toolbox calls the OmniCore Host runtime library directly through a MEX file, does not depend on SoapySDR, needs no MATLAB toolboxes, and supports MATLAB R2018a and later.</p>
+<p>OmniCoreSDR is based on the AD9361: 2 receive and 2 transmit channels, 70 MHz – 6 GHz, sample rates of 2.5 – 61.44 MSPS, hardware timestamps and PPS alignment, programmable AD9361 hardware FIR filters, FPGA Fastlock hopping up to 20,000 hops/s, multi-board sync/MCS, and CH32 bridge firmware utilities. This toolbox calls the OmniCore Host runtime library directly through a MEX file, does not depend on SoapySDR, requires no MATLAB toolboxes for the core API (additional Zynq-Radio-style examples use Communications Toolbox), and supports MATLAB R2018a and later.</p>
 
 <ul class="cards">
   <li><b><a href="getting_started.html">Getting Started</a></b>Installation, first capture, first transmission.</li>
@@ -31,6 +31,10 @@
   <li><a href="data_formats.html">Sample Formats and Scaling</a>: single / double / int16 / int8, ±1 full scale, memory estimates.</li>
   <li><a href="streaming.html">Streams, Full Duplex, and Dropped Samples</a>: one RX stream and one TX stream per device, start/stop rules for full duplex, how drops are reported.</li>
   <li><a href="time_pps.html">Hardware Time and PPS</a>: sample-count clock, timed start, PPS time alignment.</li>
+  <li><a href="fir_clock.html">AD9361 Hardware FIR and Clocks</a>: hardware FIR coefficient loading, <code>.ftr</code> parsing, quantization, 6-stage clock chain.</li>
+  <li><a href="hopping.html">Hardware Frequency Hopping</a>: FPGA Fastlock hopping (10k/20k hops/s) and live dwell timing hot-switch.</li>
+  <li><a href="multi_sync.html">Multi-Board Sync and MCS</a>: multi-board clock/trigger sync, AD9361 MCS, coherent capture.</li>
+  <li><a href="firmware_power.html">Power, Commands, and Bridge Firmware</a>: USB-C power status, raw SDK commands, CH32 bridge flashing.</li>
   <li><a href="simulink.html">Simulink</a>: Receiver / Transmitter in MATLAB System blocks.</li>
   <li><a href="errors.html">Errors and Warnings</a>: <code>omnicore:*</code> identifiers and how to handle them.</li>
 </ul>

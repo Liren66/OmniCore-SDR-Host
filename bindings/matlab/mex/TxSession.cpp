@@ -40,7 +40,9 @@ namespace {
     std::string count(size_t n) { return std::to_string(n); }
 } // namespace
 
-TxSession::TxSession(DeviceSession &device, const TxOptions &options) : device_(device), options_(options) {}
+TxSession::TxSession(DeviceSession &device, const TxOptions &options) : device_(device), options_(options) {
+    last_stats_.struct_size = sizeof(last_stats_);
+}
 
 TxSession::~TxSession() {
     stop_repeat();
@@ -107,7 +109,10 @@ void TxSession::open(och_format format) {
     och_default_stream_args(&a, OCH_TX);
     a.format = format;
     if (options_.buffer_bytes) a.host_buffer_bytes = options_.buffer_bytes;
+    if (options_.transfer_bytes) a.transfer_bytes = options_.transfer_bytes;
+    if (options_.usb_queue_depth) a.usb_queue_depth = options_.usb_queue_depth;
     check(och_create_stream(device_.handle(), &a, &stream_), "create TX stream");
+    last_stats_ = och_struct<och_stats>();
     format_ = format;
     sample_bytes_ = och_sample_size(format);
     // Samples per channel in one USB transfer: each 16 KiB block carries 16368 payload bytes.
@@ -125,10 +130,19 @@ void TxSession::close(std::string *error, bool flush) {
     if (!stream_) return;
     if (started_ && flush && och_flush(stream_, 1000) != OCH_OK && error) *error = och_last_error();
     if (och_stop(stream_, 3000) != OCH_OK && error && error->empty()) *error = och_last_error();
+    auto snap = och_struct<och_stats>();
+    if (och_get_stats(stream_, &snap) == OCH_OK) last_stats_ = snap;
     if (och_destroy_stream(stream_) != OCH_OK && error && error->empty()) *error = och_last_error();
     stream_ = nullptr;
     device_.tx_events().drain(pending_);
     device_.tx_events().listen(false);
+}
+
+mxArray *TxSession::stats() const {
+    if (!stream_) return make_stats_struct(last_stats_);
+    auto st = och_struct<och_stats>();
+    check(och_get_stats(stream_, &st), "get_stats");
+    return make_stats_struct(st);
 }
 
 void TxSession::start_if_due() {

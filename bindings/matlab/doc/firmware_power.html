@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Power, SDK Commands, and Bridge Firmware - OmniCoreSDR</title><link rel="stylesheet" href="omnicore.css"></head>
+<body>
+<div class="crumbs"><a href="index.html">OmniCoreSDR for MATLAB</a> › <a href="functions.html">Functions and Classes</a> › Power, Commands, and Firmware</div>
+<h1>Power, Raw SDK Commands, and CH32 Bridge Firmware</h1>
+<p class="purpose">Inspect USB Type-C power advertisement, send raw SDK commands, and query or flash CH32H417 bridge firmware</p>
+
+<h2>Device power and SDK diagnostics</h2>
+<div class="desc"><div class="syntax">p = powerStatus(dev) / powerStatus(dev, 'Timeout', 0.2)</div><p>Reads HD3SS3220 USB Type-C CC source advertisement (<code>SnapshotValid</code>, <code>AttachedState</code>, <code>CurrentDetected</code>, <code>SourceCurrentMa</code>, <code>Supports3A</code>, <code>Live</code>). Pass <code>'Timeout', 0</code> to read the cached snapshot.</p></div>
+<div class="desc"><div class="syntax">reply = command(dev, cmd) / command(dev, cmd, 'Timeout', 5)</div><p>Sends a raw text query or command over the serialized control link (e.g. <code>'system_info?'</code> or <code>'digital_self_test!'</code>). Mutating commands require all streams to be stopped; call <code>configure(dev, ...)</code> afterwards.</p></div>
+<div class="desc"><div class="syntax">fw = firmwareInfo(dev)</div><p>Returns the CH32 USB bridge firmware version and bootloader status cached when <code>dev</code> was opened.</p></div>
+
+<h2>CH32 bridge firmware utilities (device closed)</h2>
+<div class="warn">The functions below communicate directly over USB EP0 without opening the Zynq RF device and therefore require no active <code>omnicore.Device</code> handles (call <code>delete(dev)</code> first; otherwise they raise <code>omnicore:BUSY</code>). <code>firmwareUpdate</code> writes non-volatile bridge flash — do not unplug USB while it runs.</div>
+<table>
+<tr><th>Function</th><th>Description</th></tr>
+<tr><td><code>omnicore.firmwareQuery(serial)</code></td><td>Query live running/bootloader/app versions and app image status (omit <code>serial</code> when one board is connected)</td></tr>
+<tr><td><code>omnicore.firmwareReadImage(path)</code></td><td>Validate a <code>.ocfw</code> update file header and CRC32 and return version, size, CRC32, and build ID</td></tr>
+<tr><td><code>omnicore.firmwareUpdate(path, 'Serial', s, 'Progress', true)</code></td><td>Enter bootloader, erase, program, verify, and reboot into the <code>.ocfw</code> firmware (~10–20 s)</td></tr>
+<tr><td><code>omnicore.firmwareEnterBootloader(serial)</code></td><td>Reboot the CH32 USB bridge into bootloader mode without writing flash</td></tr>
+<tr><td><code>omnicore.firmwareStartApp(serial)</code></td><td>Leave bootloader mode and boot the installed bridge application</td></tr>
+</table>
+
+<h2>Example</h2>
+<pre><code>dev = omnicore.Device();
+powerStatus(dev)
+disp(command(dev, 'system_info?'))
+fwOpen = firmwareInfo(dev);
+delete(dev);
+
+fw = omnicore.firmwareQuery()
+% img = omnicore.firmwareReadImage('ch32_bridge.ocfw');
+% omnicore.firmwareUpdate('ch32_bridge.ocfw', 'Progress', true);</code></pre>
+
+<h2>See also</h2>
+<p class="seealso"><a href="omnicore.Device.html">omnicore.Device</a><a href="omnicore.Device.status.html">info, status, events</a></p>
+</body></html>

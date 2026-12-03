@@ -1480,6 +1480,183 @@ namespace {
         }
         return 0;
     }
+
+    int run_uhsif_train(const options &opt) {
+        const bool json_mode = opt.has("json");
+        allowed(opt, {"per-bit", "center", "blocks", "verify-blocks", "rx-blocks", "no-rx-check", "dry-run", "status",
+                      "reset", "set-tap"});
+        const int mode_flags = (opt.has("status") ? 1 : 0) + (opt.has("reset") ? 1 : 0) + (opt.has("set-tap") ? 1 : 0);
+        if (mode_flags > 1) throw std::invalid_argument("use only one of --status, --reset, --set-tap");
+        och::device d(opt.get("serial"));
+
+        auto print_delay_json = [](const och_uhsif_delay_config &c) {
+            std::cout << "{\"capable\":" << c.capable << ",\"default_tap\":" << c.default_tap
+                      << ",\"per_bit\":" << c.per_bit << ",\"global_tap\":" << c.global_tap << ",\"lane_taps\":[";
+            for (size_t i = 0; i < OCH_UHSIF_TOTAL_LANES; ++i)
+                std::cout << (i ? "," : "") << static_cast<unsigned>(c.lane_taps[i]);
+            std::cout << "]}\n";
+        };
+        auto print_delay_text = [](const och_uhsif_delay_config &c) {
+            presentation::title("uhsif-train", "current UHSIF IDELAYE2 taps", std::cout);
+            presentation::field("Capable", c.capable ? "yes" : "no", std::cout);
+            presentation::field("Power-on default", std::to_string(c.default_tap), std::cout);
+            presentation::field("Mode", c.per_bit ? "per-bit" : "global", std::cout);
+            if (!c.per_bit) {
+                presentation::field("Applied tap", std::to_string(c.global_tap) + " (all 38 lanes)", std::cout,
+                                    presentation::tone::accent);
+            } else {
+                std::ostringstream oss;
+                for (size_t i = 0; i < OCH_UHSIF_TOTAL_LANES; ++i)
+                    oss << (i ? "," : "") << static_cast<unsigned>(c.lane_taps[i]);
+                presentation::field("All 38 lanes", oss.str(), std::cout);
+            }
+        };
+
+        if (opt.has("status")) {
+            const auto c = d.uhsif_delay();
+            if (json_mode)
+                print_delay_json(c);
+            else
+                print_delay_text(c);
+            return 0;
+        }
+        if (opt.has("reset")) {
+            d.reset_uhsif_delay();
+            const auto c = d.uhsif_delay();
+            if (json_mode)
+                print_delay_json(c);
+            else {
+                print_delay_text(c);
+                std::cout << '\n';
+                presentation::status(presentation::level::ok,
+                                     "Restored all 38 UHSIF IDELAYE2 lanes to power-on default (24).", std::cout);
+            }
+            return 0;
+        }
+        if (opt.has("set-tap")) {
+            const auto tap = static_cast<uint32_t>(integer(opt.get("set-tap"), 31));
+            och_uhsif_delay_config cfg{};
+            cfg.struct_size = sizeof(cfg);
+            cfg.per_bit = 0;
+            cfg.global_tap = tap;
+            d.set_uhsif_delay(cfg);
+            const auto c = d.uhsif_delay();
+            if (json_mode)
+                print_delay_json(c);
+            else {
+                print_delay_text(c);
+                std::cout << '\n';
+                presentation::status(presentation::level::ok,
+                                     "Set global UHSIF IDELAYE2 tap to " + std::to_string(tap) + " (runtime only).",
+                                     std::cout);
+            }
+            return 0;
+        }
+
+        och_uhsif_train_args args{};
+        och_default_uhsif_train_args(&args);
+        args.per_bit = opt.has("per-bit") ? 1u : 0u;
+        if (opt.has("blocks")) args.blocks_per_tap = static_cast<uint32_t>(integer(opt.get("blocks"), 4096));
+        if (opt.has("verify-blocks")) args.verify_blocks = static_cast<uint32_t>(integer(opt.get("verify-blocks"), 4096));
+        if (opt.has("rx-blocks")) args.rx_verify_blocks = static_cast<uint32_t>(integer(opt.get("rx-blocks"), 4096));
+        if (opt.has("center")) args.flags &= ~OCH_UHSIF_TRAIN_KEEP_DEFAULT_IF_ALL_PASS;
+        if (opt.has("dry-run")) args.flags &= ~OCH_UHSIF_TRAIN_APPLY;
+        if (opt.has("no-rx-check")) args.flags &= ~OCH_UHSIF_TRAIN_CHECK_RX;
+
+        if (!json_mode) {
+            presentation::title("uhsif-train",
+                                args.per_bit ? "per-bit UHSIF IDELAYE2 training (no RF TX)"
+                                             : "global UHSIF IDELAYE2 training (no RF TX)",
+                                std::cout);
+            presentation::status(presentation::level::run,
+                                 "Sweeping 32 IDELAYE2 taps with PRBS-32 at line rate ...", std::cout);
+        }
+        const auto res = d.train_uhsif(&args);
+        if (json_mode) {
+            std::cout << "{\"per_bit\":" << res.per_bit << ",\"applied\":" << res.applied
+                      << ",\"verified\":" << res.verified << ",\"kept_default\":" << res.kept_default
+                      << ",\"global_pass_mask\":" << res.global_pass_mask
+                      << ",\"global_min_tap\":" << res.global_min_tap << ",\"global_max_tap\":" << res.global_max_tap
+                      << ",\"global_selected_tap\":" << res.global_selected_tap << ",\"bit_pass_mask\":[";
+            for (size_t b = 0; b < 32; ++b) std::cout << (b ? "," : "") << res.bit_pass_mask[b];
+            std::cout << "],\"applied_taps\":[";
+            for (size_t i = 0; i < OCH_UHSIF_TOTAL_LANES; ++i)
+                std::cout << (i ? "," : "") << static_cast<unsigned>(res.applied_taps[i]);
+            std::cout << "],\"verify_blocks\":" << res.verify_blocks
+                      << ",\"verify_hdr_errors\":" << res.verify_hdr_errors
+                      << ",\"verify_word_errors\":" << res.verify_word_errors
+                      << ",\"verify_err_mask\":" << res.verify_err_mask
+                      << ",\"rx_checked\":" << res.rx_checked << ",\"rx_passed\":" << res.rx_passed
+                      << ",\"rx_blocks\":" << res.rx_blocks << ",\"rx_hdr_errors\":" << res.rx_hdr_errors
+                      << ",\"rx_seq_errors\":" << res.rx_seq_errors
+                      << ",\"rx_word_errors\":" << res.rx_word_errors << ",\"rx_err_mask\":" << res.rx_err_mask
+                      << ",\"elapsed_ms\":" << res.elapsed_ms << "}\n";
+            return (res.rx_checked && !res.rx_passed) ? 1 : 0;
+        }
+
+        auto eye_bar = [](uint32_t mask, int32_t sel) {
+            std::string s;
+            s.reserve(32);
+            for (int32_t t = 0; t < 32; ++t) {
+                const bool ok = ((mask >> t) & 1u) != 0;
+                if (t == sel)
+                    s.push_back(ok ? '*' : 'X');
+                else
+                    s.push_back(ok ? '.' : '#');
+            }
+            return s;
+        };
+
+        presentation::section("TX path (CH32H417 -> FPGA IDELAYE2)", std::cout);
+        presentation::field("Global eye [0..31]",
+                            eye_bar(res.global_pass_mask, res.global_selected_tap) + "  [" +
+                                    std::to_string(res.global_min_tap) + ".." + std::to_string(res.global_max_tap) + "]",
+                            std::cout);
+        presentation::field("Selected global tap",
+                            std::to_string(res.global_selected_tap) +
+                                    (res.kept_default ? " (kept default 24)" : " (window center)"),
+                            std::cout, presentation::tone::accent);
+        if (res.per_bit || res.global_pass_mask != 0xFFFFFFFFu) {
+            std::vector<std::vector<std::string>> rows;
+            for (uint32_t b = 0; b < 32; ++b) {
+                if (!res.per_bit && res.bit_pass_mask[b] == 0xFFFFFFFFu) continue;
+                rows.push_back({"DATA[" + std::to_string(b) + "]",
+                                eye_bar(res.bit_pass_mask[b], res.applied_taps[b]),
+                                "[" + std::to_string(res.bit_min_tap[b]) + ".." + std::to_string(res.bit_max_tap[b]) +
+                                        "]",
+                                std::to_string(res.applied_taps[b])});
+            }
+            if (!rows.empty()) presentation::table({"Lane", "Eye [0..31] (*=sel, #=err)", "Window", "Tap"}, rows, std::cout);
+        }
+        if (res.applied) {
+            presentation::field("TX verification",
+                                std::to_string(res.verify_blocks) + " blocks, hdr_err=" +
+                                        std::to_string(res.verify_hdr_errors) + ", word_err=" +
+                                        std::to_string(res.verify_word_errors),
+                                std::cout);
+        } else {
+            presentation::field("Dry run", "Existing FPGA IDELAYE2 taps preserved", std::cout);
+        }
+        if (res.rx_checked) {
+            presentation::section("RX path (FPGA -> CH32H417 PRBS-32 check)", std::cout);
+            presentation::field("RX verification",
+                                std::to_string(res.rx_blocks) + " blocks, hdr_err=" +
+                                        std::to_string(res.rx_hdr_errors) + ", seq_err=" +
+                                        std::to_string(res.rx_seq_errors) + ", word_err=" +
+                                        std::to_string(res.rx_word_errors) +
+                                        (res.rx_err_mask ? " err_mask=0x" + presentation::detail::hex(res.rx_err_mask, 8)
+                                                         : ""),
+                                std::cout);
+        }
+        std::cout << '\n';
+        const bool all_ok = (!res.applied || res.verified) && (!res.rx_checked || res.rx_passed);
+        presentation::status(all_ok ? presentation::level::ok : presentation::level::fail,
+                             all_ok ? ("UHSIF training completed cleanly in " + std::to_string(res.elapsed_ms) + " ms.")
+                                    : ("UHSIF RX PRBS-32 check failed (" + std::to_string(res.elapsed_ms) + " ms)."),
+                             std::cout);
+        return all_ok ? 0 : 1;
+    }
+
     int execute(const options &opt) {
         bool json_mode = opt.has("json");
         if (opt.command == "help" || opt.has("help")) {
@@ -1595,6 +1772,7 @@ namespace {
         }
         if (opt.command == "firmware") return run_firmware(opt);
         if (opt.command == "sync") return run_sync(opt);
+        if (opt.command == "uhsif-train") return run_uhsif_train(opt);
         if (opt.command == "rssi") {
             // och rssi on|off switches reporting (off after power-up); otherwise read.
             const bool toggle = opt.positional.size() == 1 && (opt.positional[0] == "on" || opt.positional[0] == "off");

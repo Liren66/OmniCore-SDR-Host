@@ -46,7 +46,7 @@ if (WIN32 OR APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
 
     # Implementation (core + transport) as a static library: the shared library adds the C entry
     # points, and offline tests link it directly because the shared library exports only the C API.
-    add_library(och_core STATIC src/core/device.cpp src/core/control.cpp src/core/configuration.cpp src/core/reconfigure.cpp src/core/stream.cpp src/core/stream_io.cpp src/core/rf.cpp src/core/power.cpp src/core/board.cpp src/core/firmware.cpp src/core/timebase.cpp src/core/sync.cpp src/core/hop.cpp)
+    add_library(och_core STATIC src/core/device.cpp src/core/control.cpp src/core/configuration.cpp src/core/reconfigure.cpp src/core/stream.cpp src/core/stream_io.cpp src/core/rf.cpp src/core/power.cpp src/core/board.cpp src/core/firmware.cpp src/core/timebase.cpp src/core/sync.cpp src/core/hop.cpp src/core/uhsif_train.cpp)
     # One transport backend per platform; core sees only src/transport/link.hpp.
     if (WIN32)
         target_sources(och_core PRIVATE src/transport/win/libusbk_link.cpp)
@@ -59,7 +59,7 @@ if (WIN32 OR APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_libraries(och_core PUBLIC och_dsp Threads::Threads)
     set_target_properties(och_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-    add_library(omnicore SHARED src/capi/device.cpp src/capi/stream.cpp src/capi/rf.cpp src/capi/board.cpp src/capi/firmware.cpp src/capi/timebase.cpp src/capi/sync.cpp src/capi/hop.cpp)
+    add_library(omnicore SHARED src/capi/device.cpp src/capi/stream.cpp src/capi/rf.cpp src/capi/board.cpp src/capi/firmware.cpp src/capi/timebase.cpp src/capi/sync.cpp src/capi/hop.cpp src/capi/uhsif_train.cpp)
     target_include_directories(omnicore PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include> $<INSTALL_INTERFACE:include>)
     target_link_libraries(omnicore PRIVATE och_core)
     set_target_properties(omnicore PROPERTIES VERSION ${PROJECT_VERSION})
@@ -153,6 +153,10 @@ if (WIN32 OR APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
         add_executable(hop_test tests/hop_test.cpp)
         target_link_libraries(hop_test PRIVATE och_fake)
         add_test(NAME hop COMMAND hop_test)
+
+        add_executable(uhsif_train_test tests/uhsif_train_test.cpp)
+        target_link_libraries(uhsif_train_test PRIVATE och_fake)
+        add_test(NAME uhsif_train COMMAND uhsif_train_test)
     endif ()
 
     if (OCH_BUILD_SOAPY)

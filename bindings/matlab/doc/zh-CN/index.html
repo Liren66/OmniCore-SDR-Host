@@ -6,7 +6,7 @@
 <h1>OmniCoreSDR for MATLAB</h1>
 <p class="purpose">在 MATLAB 和 Simulink 中使用 OmniCoreSDR：采集、发射、定时收发与全双工</p>
 
-<p>OmniCoreSDR 基于 AD9361：2 路接收、2 路发射，70 MHz – 6 GHz，采样率 2.5 – 61.44 MSPS，带硬件时间戳和 PPS 对时。本工具箱通过 MEX 文件直接调用 OmniCore Host 运行库，不依赖 SoapySDR，也不需要任何 MATLAB 工具箱，支持 MATLAB R2018a 及以后版本。</p>
+<p>OmniCoreSDR 基于 AD9361：2 路接收、2 路发射，70 MHz – 6 GHz，采样率 2.5 – 61.44 MSPS，带硬件时间戳与 PPS 对时、AD9361 片内可编程硬件 FIR、最高 20,000 hops/s FPGA Fastlock 硬件跳频、多板同步与 MCS，以及 CH32 桥接固件升级工具。本工具箱通过 MEX 文件直接调用 OmniCore Host 运行库，不依赖 SoapySDR，核心接口不依赖任何 MATLAB 工具箱（新增的 Zynq-Radio 风格通信例程使用 Communications Toolbox），支持 MATLAB R2018a 及以后版本。</p>
 
 <ul class="cards">
   <li><b><a href="getting_started.html">入门</a></b>安装、第一次采集、第一次发射。</li>
@@ -31,6 +31,10 @@
   <li><a href="data_formats.html">样点格式与缩放</a>：single / double / int16 / int8，±1 满量程，内存估算。</li>
   <li><a href="streaming.html">流、全双工与丢样</a>：每台设备一个 RX 流、一个 TX 流，全双工的启停规则，丢样如何报告。</li>
   <li><a href="time_pps.html">硬件时间与 PPS</a>：样点计数时钟、定时开始、PPS 对时。</li>
+  <li><a href="fir_clock.html">AD9361 硬件 FIR 与时钟链</a>：硬件 FIR 系数下发、<code>.ftr</code> 解析、量化对齐、6 级时钟链控制。</li>
+  <li><a href="hopping.html">硬件高速跳频</a>：FPGA Fastlock 跳频（10k/20k hops/s）与运行中热切驻留时间。</li>
+  <li><a href="multi_sync.html">多板同步与 MCS</a>：多板时钟/触发同步、AD9361 MCS、相干采集。</li>
+  <li><a href="firmware_power.html">供电、命令与桥接固件</a>：USB-C 供电查询、原始 SDK 命令、CH32 桥接固件升级。</li>
   <li><a href="simulink.html">Simulink</a>：MATLAB System 模块中的 Receiver / Transmitter。</li>
   <li><a href="errors.html">错误与警告</a>：<code>omnicore:*</code> 标识符及处理方法。</li>
 </ul>

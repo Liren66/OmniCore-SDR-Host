@@ -239,3 +239,17 @@ Requires the firmware capability `hop=1` (SDK_CMD_1.3, FPGA with `OC_HOP_ENGINE_
 | `och_hop_stop(dev, &final_stats)` | Stop hardware hopping, return SPI to PS, and restore pre-hop RF configuration |
 
 How the engine works, a complete example, flags and measured results: [Hardware Frequency Hopping](hopping.md).
+
+## UHSIF IDELAYE2 training and RX PRBS-32 check
+
+Requires firmware capability `uhsif_train=1` (`CH32H417_IP` 1.3 `0x01030002`); on older firmware, these calls return `OCH_UNSUPPORTED`. Normal operation leaves all 38 FPGA `IDELAYE2` lanes (`DATA[0..31]` plus control signals `CS_n`/`WR_n`/`RD_n`/`OE_n`/`SEL[0..1]`) at the verified power-on default tap `24`. Calibration changes are runtime-only and are never written to Flash.
+
+| Function | Purpose |
+|---|---|
+| `och_default_uhsif_train_args(&args)` | Initialize `och_uhsif_train_args` defaults (`APPLY \| KEEP_DEFAULT_IF_ALL_PASS \| CHECK_RX`, 32 blocks/tap, 64 TX verify blocks, 64 RX PRBS-32 blocks) |
+| `och_uhsif_get_delay(dev, &cfg)` | Read capability, power-on default (`24`), global/per-bit mode, and all 38 current tap values |
+| `och_uhsif_set_delay(dev, &cfg)` | Manually set a uniform global tap or per-bit taps (`0..31`) in FPGA registers (runtime-only) |
+| `och_uhsif_reset_delay(dev)` | Restore all 38 `IDELAYE2` lanes to power-on default (`24`) |
+| `och_uhsif_train(dev, &args, &res)` | Sweep taps `0..31` on the CH32H417 → FPGA TX path globally or per bit (`per_bit=1`), preserve tap `24` if all 32 taps pass (unless `KEEP_DEFAULT_IF_ALL_PASS` is cleared), apply & verify TX PRBS-32, and optionally verify the FPGA → CH32H417 RX path via hardware PRBS-32 (`OCH_UHSIF_TRAIN_CHECK_RX`) |
+
+The header-only C++ wrapper exposes `och::device::uhsif_delay()`, `set_uhsif_delay()`, `reset_uhsif_delay()`, and `train_uhsif()`. See [CLI: UHSIF IDELAYE2 training](cli.md#uhsif-idelaye2-training) for command-line usage.

@@ -282,6 +282,24 @@ namespace och {
             check(och_hop_get_timing(handle_, &t));
             return t;
         }
+
+        och_uhsif_delay_config uhsif_delay() const {
+            och_uhsif_delay_config cfg{};
+            cfg.struct_size = sizeof(cfg);
+            check(och_uhsif_get_delay(handle_, &cfg));
+            return cfg;
+        }
+
+        void set_uhsif_delay(const och_uhsif_delay_config &cfg) { check(och_uhsif_set_delay(handle_, &cfg)); }
+
+        void reset_uhsif_delay() { check(och_uhsif_reset_delay(handle_)); }
+
+        och_uhsif_train_result train_uhsif(const och_uhsif_train_args *args = nullptr) {
+            och_uhsif_train_result res{};
+            res.struct_size = sizeof(res);
+            check(och_uhsif_train(handle_, args, &res));
+            return res;
+        }
     };
 
     class stream {

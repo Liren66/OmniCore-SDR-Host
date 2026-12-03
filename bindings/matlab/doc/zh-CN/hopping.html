@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>硬件高速跳频 - OmniCoreSDR</title><link rel="stylesheet" href="../omnicore.css"></head>
+<body>
+<div class="crumbs"><a href="index.html">OmniCoreSDR for MATLAB</a> › <a href="functions.html">函数和类</a> › 硬件高速跳频</div>
+<h1>硬件高速跳频 <span class="kind">OC_HOP_ENGINE_AXI</span></h1>
+<p class="purpose">FPGA 硬件定时的超宽带 Fastlock 跳频，最高 20,000 hops/s（单向）或 10,000 hops/s（FDD），支持运行中热切换速度</p>
+
+<h2>概述</h2>
+<p>在支持 <code>OC_HOP_ENGINE_AXI</code>（<code>SDK_CMD_1.3</code>+）的固件上，FPGA 在样点精确的硬件时间边界直接驱动 AD9361 SPI Fastlock 切换：支持最多 1,024 组 RX + 1,024 组 TX 预校准频点（70 MHz – 6 GHz）和 8,192 步序列。</p>
+
+<h2>omnicore.Device 跳频方法</h2>
+<div class="desc"><div class="syntax">dict = hopPrepare(dev, Name, Value, ...)</div>
+<p>上传 RX/TX 频点字典和步进序列、校准未缓存的 Fastlock 配置并写入 FPGA BRAM，同时返回校准后的 32 字节 <code>RxRaw</code> / <code>TxRaw</code> 矩阵，供后续快速复用而无需再次逐点校准。</p>
+<ul>
+<li><code>'RxFrequencies'</code>、<code>'RxGains'</code>（−3..76 整 dB）、<code>'RxRaw'</code>（<code>N × 32 uint8</code> 缓存）</li>
+<li><code>'TxFrequencies'</code>、<code>'TxAttenuations'</code>（0..89.75，0.25 dB 步进）或 <code>'TxGains'</code>、<code>'TxRaw'</code></li>
+<li><code>'Steps'</code>：可选结构体数组，字段为 1 基索引 <code>RxIndex</code>、<code>TxIndex</code>（0 表示跳过），以及可选 <code>DwellTicks</code>、<code>Flags</code></li>
+<li><code>'DwellUs'</code>（单向 50–100000 µs，FDD 100–100000 µs）、<code>'GuardUs'</code>（0 表示默认 20 µs，最大 1000 µs），或显式 <code>'DwellTicks'</code> / <code>'GuardTicks'</code></li>
+<li>标志位：<code>'Loop'</code>（默认 true）、<code>'TrimGhz'</code>、<code>'BlankTx'</code>、<code>'LockMon'</code>、<code>'RxEnable'</code>、<code>'TxEnable'</code>、<code>'SpiDiv'</code>（默认 4）</li>
+</ul></div>
+<div class="desc"><div class="syntax">hopArm(dev) / hopArm(dev, 'StartTime', t, ...)</div><p>把 SPI 与 <code>CTRL_IN</code> 交由 FPGA 接管，立即启动（默认）或在精确硬件时间 <code>StartTime</code>（秒）/ <code>StartTicks</code>（<code>uint64</code>）开始跳频。</p></div>
+<div class="desc"><div class="syntax">st = hopStop(dev)</div><p>停止硬件跳频、归还 SPI 控制权、恢复跳频前射频状态，并返回最终跳数与失锁统计。</p></div>
+<div class="desc"><div class="syntax">st = hopStatus(dev)</div><p>查询引擎状态：<code>Capable</code>、<code>Armed</code>、<code>Running</code>、<code>CompletedHops</code>、<code>RxLock</code>、<code>TxLock</code>、<code>SpiUnderruns</code>、<code>RadioUnderruns</code>、<code>RxUnlocks</code>、<code>TxUnlocks</code>、<code>MaxRxLockNs</code>、<code>MaxTxLockNs</code>。</p></div>
+<div class="desc"><div class="syntax">tm = hopTiming(dev) / tm = hopSetTiming(dev, dwellUs, guardUs)</div><p>读取当前驻留/保护时间，或在不停流、不停跳频的情况下于下一个跳频边界原子热切换速度。</p></div>
+
+<h2>示例</h2>
+<pre><code>dev = omnicore.Device('SampleRate', 30.72e6, 'RxChannels', 1, 'RxGainMode', 'manual', 'RxGain', 35);
+freqs = [2.40e9 2.42e9 2.44e9 2.46e9];
+dict = hopPrepare(dev, 'RxFrequencies', freqs, 'DwellUs', 500, 'GuardUs', 30, 'Loop', true);
+hopArm(dev);
+pause(0.1);
+tm = hopSetTiming(dev, 800, 30);                 % 运行中无断流热切
+st = hopStop(dev);
+fprintf('已完成 %d 跳\n', st.CompletedHops);</code></pre>
+
+<h2>另请参阅</h2>
+<p class="seealso"><a href="omnicore.Device.html">omnicore.Device</a><a href="examples.html">示例（hop_wideband_sweep）</a><a href="time_pps.html">硬件时间与 PPS</a></p>
+</body></html>

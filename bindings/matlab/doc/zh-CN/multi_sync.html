@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>多板同步与 MCS - OmniCoreSDR</title><link rel="stylesheet" href="../omnicore.css"></head>
+<body>
+<div class="crumbs"><a href="index.html">OmniCoreSDR for MATLAB</a> › <a href="functions.html">函数和类</a> › 多板同步与 MCS</div>
+<h1>多板同步与 MCS <span class="kind">OC_SYNC_AXI</span></h1>
+<p class="purpose">在多台 OmniCoreSDR 之间同步 10 MHz 参考时钟、AD9361 多片同步（MCS）与硬件样点时间戳</p>
+
+<h2>多板一键同步：omnicore.multiSync</h2>
+<div class="desc"><div class="syntax">res = omnicore.multiSync(devs, Name, Value, ...)</div>
+<p>对一组已打开并配置为相同参数（且已停止所有流）的 <code>omnicore.Device</code>（<code>devs(1)</code> 为主机）依次完成参考锁相检验、AD9361 MCS 与同步时间加载：</p>
+<ul>
+<li><code>'Mode'</code>：<code>'chain'</code>（主机 <code>REF_OUT</code> 级联至下级 <code>10M_EXT</code>，主机 <code>TRIG</code> 1:N 分路接所有板 <code>AD9361_SYNC</code>）或 <code>'common'</code>（共用外部 10 MHz 与共用 PPS，且每块板各自短接 <code>TRIG→SYNC</code>）</li>
+<li><code>'MasterExternalRef'</code>：<code>'chain'</code> 模式下是否也让主机锁定到自身 <code>10M_EXT</code></li>
+<li><code>'Mcs'</code>：是否执行 6 步 AD9361 MCS（默认 <code>true</code>）</li>
+<li><code>'Loopback'</code>：单板内部环回自测（使用内部 <code>TRIG→SYNC</code>，无外部线缆时建议设 <code>'Mcs', false</code>）</li>
+<li><code>'LockTimeout'</code>（秒，默认 15）、<code>'MonitorPeriod'</code>（40 MHz 周期数，0 = 关闭）、<code>'StartTime'</code>（秒）/ <code>'StartTicks'</code>（<code>uint64</code>）</li>
+</ul>
+<p>返回 <code>N × 1</code> 结构体数组：<code>Locked</code>、<code>Edges</code>、<code>Interval</code>、<code>IntervalError</code>、<code>McsDone</code>、<code>TimeValid</code>、<code>TickRate</code>、<code>TimeAtSync</code>、<code>TimeAtSyncSeconds</code>。</p></div>
+
+<h2>底层单板同步控制</h2>
+<table>
+<tr><th>方法</th><th>说明</th></tr>
+<tr><td><code>syncStatus(dev)</code></td><td>读取 <code>Capable</code>、<code>Ref40Present</code>、<code>Ref40Hz</code>、<code>RefOut</code>、<code>TrigOut</code>、<code>TrigWidth</code>、<code>TrigPeriod</code>、<code>Loopback</code>、<code>SyncCount</code>、<code>PpsCount</code>、<code>TrigCount</code>、<code>McsStep</code>、<code>McsDone</code></td></tr>
+<tr><td><code>setSync(dev, Name, Value)</code></td><td>设置 <code>'RefOut'</code>、<code>'TrigOut'</code>、<code>'TrigFalling'</code>、<code>'TrigWidth'</code>、<code>'TrigPeriod'</code>、<code>'Loopback'</code>（未指定的字段保持原值）</td></tr>
+<tr><td><code>syncTrigger(dev, mode)</code></td><td>触发或解除 TRIG 脉冲：<code>'now'</code>、<code>'at_pps'</code> 或 <code>'disarm'</code></td></tr>
+<tr><td><code>syncClear(dev)</code></td><td>清零锁存的 <code>SyncCount</code> / <code>PpsCount</code> / <code>TrigCount</code></td></tr>
+<tr><td><code>mcsStep(dev, step)</code></td><td>手动执行单步 AD9361 MCS <code>0..5</code>（须停止所有流）</td></tr>
+</table>
+
+<h2>示例</h2>
+<details open><summary>两板级联相干同步采集</summary>
+<pre><code>d1 = omnicore.Device(serial1, 'SampleRate', 30.72e6);
+d2 = omnicore.Device(serial2, 'SampleRate', 30.72e6);
+res = omnicore.multiSync([d1 d2], 'Mode', 'chain', 'Mcs', true, 'StartTime', 0);
+t0 = time(d1) + 0.5;
+[x1, ~] = receive(d1, 65536, 'StartTime', t0);
+[x2, ~] = receive(d2, 65536, 'StartTime', t0);</code></pre></details>
+<details><summary>单板无外接线缆环回测试</summary>
+<pre><code>dev = omnicore.Device('SampleRate', 30.72e6);
+res = omnicore.multiSync(dev, 'Mode', 'chain', 'Loopback', true, 'Mcs', false, 'StartTime', 1.0);</code></pre></details>
+
+<h2>另请参阅</h2>
+<p class="seealso"><a href="time_pps.html">硬件时间与 PPS</a><a href="examples.html">示例（two_channel_doa）</a></p>
+</body></html>

@@ -27,7 +27,7 @@ Conclusions use status tags: `OK` (success / no faults), `INFO`, `WARN` (device 
    / / / / __ `__ \/ __ \/ / /   / __ \/ ___/ _ \   \__ \/ / / / /_/ /
   / /_/ / / / / / / / / / / /___/ /_/ / /  /  __/  ___/ / /_/ / _, _/
   \____/_/ /_/ /_/_/ /_/_/\____/\____/_/   \___/  /____/_____/_/ |_|
-  OmniCore Host 0.9.1  |  OmniCoreSDR control and IQ streaming  |  ABI 1
+  OmniCore Host 1.0.1  |  OmniCoreSDR control and IQ streaming  |  ABI 1
 
 ━━ DEVICE ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
@@ -276,3 +276,19 @@ On new SDKs, `rx_rssi?` takes about 1.1 ms per read. On older SDKs, OCH parses i
 ## RGB and fan control
 
 `rgb.enabled` / `rgb.status`, `fan.enabled` / `fan.status`, and `core.temperature` control and query the RGB status LED, fan temperature control, and Zynq core temperature, without stopping IQ streams. For defaults, status colors, the fan control policy, and firmware requirements, see [Board Control](board-control.md).
+
+## UHSIF IDELAYE2 training
+
+`och uhsif-train` calibrates the FPGA `IDELAYE2` input taps on the CH32H417 → FPGA UHSIF parallel bus at runtime (no Flash writes, no RF TX) and verifies the FPGA → CH32H417 RX path with hardware PRBS-32. Requires firmware capability `uhsif_train=1` (`CH32H417_IP` 1.3 `0x01030002`).
+
+```powershell
+och uhsif-train --status         # show active tap settings across all 38 lanes
+och uhsif-train                  # global sweep 0..31; keeps tap 24 if all pass + RX PRBS-32 check
+och uhsif-train --per-bit        # per-bit DATA[0..31] window sweep & training
+och uhsif-train --center         # force geometric center (min + max) / 2 even when 0..31 all pass
+och uhsif-train --dry-run --json # measure pass masks only without changing FPGA registers
+och uhsif-train --set-tap 16     # manually set global runtime tap (0..31)
+och uhsif-train --reset          # restore power-on default tap 24 across all 38 lanes
+```
+
+Additional flags: `--blocks N`, `--verify-blocks N`, `--rx-blocks N`, and `--no-rx-check` (skip RX PRBS-32 check).

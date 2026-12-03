@@ -16,6 +16,10 @@
       <tocitem target="omnicore.TxStream.html">omnicore.TxStream</tocitem>
       <tocitem target="omnicore.Receiver.html">omnicore.Receiver</tocitem>
       <tocitem target="omnicore.Transmitter.html">omnicore.Transmitter</tocitem>
+      <tocitem target="fir_clock.html">AD9361 FIR and Clocks (readFtr, quantizeFir)</tocitem>
+      <tocitem target="hopping.html">Hardware Frequency Hopping</tocitem>
+      <tocitem target="multi_sync.html">Multi-Board Sync and MCS (multiSync)</tocitem>
+      <tocitem target="firmware_power.html">Power, Commands, and Bridge Firmware</tocitem>
       <tocitem target="omnicore.findDevices.html">omnicore.findDevices</tocitem>
       <tocitem target="omnicore.version.html">omnicore.version</tocitem>
       <tocitem target="omnicore.doc.html">omnicore.doc</tocitem>

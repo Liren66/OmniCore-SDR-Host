@@ -173,21 +173,26 @@ och_config DeviceSession::config() const {
     return config_;
 }
 
+void DeviceSession::refresh_config_locked(uint32_t old_rate, bool time_was_valid, Warnings &warnings) {
+    och_config next = och_struct<och_config>();
+    check(och_get_config(dev_, &next), "get_config");
+    if (time_was_valid && next.sample_rate != old_rate)
+        warnings.push_back({"omnicore:TimeInvalidated",
+                            "the sample-rate change restarted the hardware time; set it again (setTime)"});
+    config_ = next;
+}
+
 void DeviceSession::configure(const ConfigRequest &request, Warnings &warnings) {
     if (request.empty()) return;
     // A sample-rate change restarts the hardware time; warn only when it had been set.
-    const bool rate_change =
-            request.sample_rate && uint32_t(std::llround(*request.sample_rate)) != config().sample_rate;
+    const uint32_t old_rate = config().sample_rate;
+    const bool rate_change = request.sample_rate && uint32_t(std::llround(*request.sample_rate)) != old_rate;
     const bool time_was_valid = rate_change && time().valid;
     std::lock_guard<std::mutex> lock(mutex_);
     Warnings pending;
     och_config next = apply(config_, request, pending);
     check(och_configure(dev_, &next), "configure");
-    check(och_get_config(dev_, &next), "get_config");
-    if (time_was_valid && next.sample_rate != config_.sample_rate)
-        pending.push_back({"omnicore:TimeInvalidated",
-                           "the sample-rate change restarted the hardware time; set it again (setTime)"});
-    config_ = next;
+    refresh_config_locked(old_rate, time_was_valid, pending);
     warnings.insert(warnings.end(), pending.begin(), pending.end());
 }
 
@@ -294,6 +299,12 @@ mxArray *DeviceSession::get(const std::string &name) const {
         if (!check_supported(och_get_rx_correction(dev_, &c), "get_rx_correction")) return make_bool(false);
         return make_bool((name == "RxDCCorrection" ? c.dc_enabled : c.iq_enabled) != 0);
     }
+    if (name == "RxFirEnable" || name == "TxFirEnable") {
+        auto f = och_struct<och_fir_config>();
+        const och_direction dir = name == "RxFirEnable" ? OCH_RX : OCH_TX;
+        if (!check_supported(och_get_fir(dev_, dir, &f), "get_fir")) return make_bool(false);
+        return make_bool(f.enabled != 0);
+    }
     throw invalid_argument("unknown device setting '" + name + "'");
 }
 
@@ -326,6 +337,15 @@ void DeviceSession::set(const std::string &name, const mxArray *value) {
         check(och_set_rx_dc_correction(dev_, to_bool(value, "RxDCCorrection")), "set_rx_dc_correction");
     else if (name == "RxIQCorrection")
         check(och_set_rx_iq_correction(dev_, to_bool(value, "RxIQCorrection")), "set_rx_iq_correction");
-    else
+    else if (name == "RxFirEnable" || name == "TxFirEnable") {
+        const bool want = to_bool(value, name.c_str());
+        auto rx_f = och_struct<och_fir_config>();
+        auto tx_f = och_struct<och_fir_config>();
+        check(och_get_fir(dev_, OCH_RX, &rx_f), "get_fir");
+        check(och_get_fir(dev_, OCH_TX, &tx_f), "get_fir");
+        const uint32_t rx_en = name == "RxFirEnable" ? uint32_t(want ? 1 : 0) : rx_f.enabled;
+        const uint32_t tx_en = name == "TxFirEnable" ? uint32_t(want ? 1 : 0) : tx_f.enabled;
+        check(och_set_fir_enabled(dev_, rx_en, tx_en), "set_fir_enabled");
+    } else
         throw invalid_argument("unknown device setting '" + name + "'");
 }

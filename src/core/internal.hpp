@@ -360,6 +360,14 @@ struct och::core::Device {
     och_hop_timing hop_set_timing(double dwell_us, double guard_us);
 
     och_hop_timing hop_get_timing();
+
+    och_uhsif_delay_config get_uhsif_delay();
+
+    void set_uhsif_delay(const och_uhsif_delay_config &);
+
+    void reset_uhsif_delay();
+
+    och_uhsif_train_result train_uhsif(const och_uhsif_train_args &);
 };
 
 namespace och::core {

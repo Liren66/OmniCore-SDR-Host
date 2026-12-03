@@ -15,21 +15,25 @@
 <dl class="args">
 <dt>'OutputDataType' <span class="type">'single' (default) | 'double' | 'int16' | 'int8'</span></dt><dd>See <a href="data_formats.html">Sample Formats and Scaling</a>.</dd>
 <dt>'BufferBytes' <span class="type">bytes, default 64 MiB</span></dt><dd>Host ring buffer. While MATLAB is not reading, samples wait here in the wire format (3 bytes per complex sample for 12-bit, 2 bytes for 8-bit): 64 MiB is about 0.36 s at dual-channel 30.72 MSPS.</dd>
+<dt>'TransferBytes' <span class="type">bytes, default 196608</span></dt><dd>USB transfer block size (multiple of 16384 in 16384..1048576).</dd>
+<dt>'UsbQueueDepth' <span class="type">count, default 32</span></dt><dd>Number of in-flight USB transfers (2..128).</dd>
 <dt>'Timeout' <span class="type">seconds, default 1</span></dt><dd>How long <code>read</code> waits for each block of data; can also be changed later through <code>rx.Timeout</code>.</dd>
 </dl>
 
 <h2>Properties</h2>
 <table>
 <tr><td><code>Device</code></td><td>The device it belongs to (read-only)</td></tr>
-<tr><td><code>OutputDataType</code>, <code>BufferBytes</code></td><td>Settings at creation (read-only)</td></tr>
+<tr><td><code>OutputDataType</code>, <code>BufferBytes</code>, <code>TransferBytes</code>, <code>UsbQueueDepth</code></td><td>Settings at creation (read-only)</td></tr>
 <tr><td><code>Timeout</code></td><td>Seconds, 0 &lt; Timeout ≤ 3600, can be changed</td></tr>
 <tr><td><code>IsRunning</code></td><td>Whether the stream is running (read-only)</td></tr>
 </table>
 
 <h2>Object functions</h2>
-<div class="desc"><div class="syntax">start(rx)</div><p>Starts receiving; the device keeps receiving between <code>read</code> calls. Errors if already running.</p></div>
-<div class="desc"><div class="syntax">start(rx, 'StartTime', t)</div><p>Starts at hardware time <code>t</code> (seconds). The first <code>read</code> has to wait until <code>t</code>, so <code>Timeout</code> must be larger than the delay until <code>t</code>.</p></div>
-<div class="desc"><div class="syntax">[x, meta] = read(rx, n)</div><p>Reads <code>n</code> samples per channel; <code>meta</code> is the same as for <a href="omnicore.Device.receive.html"><code>receive</code></a>. Samples lost between two <code>read</code> calls (buffer overflow) are recorded in row 1 of <code>meta.Gaps</code>. If a block of data does not arrive within <code>Timeout</code>, what has been received is returned; if no samples at all were received, <code>omnicore:TIMEOUT</code> is raised.</p></div>
+<div class="desc"><div class="syntax">start(rx)</div><p>Starts continuous receiving; the device keeps receiving between <code>read</code> calls. Errors if already running.</p></div>
+<div class="desc"><div class="syntax">start(rx, 'StartTime', t, 'NumSamples', n)</div><p>Starts at hardware time <code>t</code> (seconds). Optional <code>'NumSamples', n</code> schedules a finite burst of <code>n</code> samples per channel. Pass <code>start(rx, 'Timed', true)</code> to arm the stream idle without starting capture until <code>command(rx, ...)</code> is called.</p></div>
+<div class="desc"><div class="syntax">command(rx, Name, Value)</div><p>Schedules timed RX bursts on a started timed <code>RxStream</code> without closing or restarting the stream: <code>command(rx, 'StartTime', t, 'NumSamples', n)</code>, <code>command(rx, 'Now', true, 'NumSamples', n)</code>, or <code>command(rx, 'Stop', true)</code>. Omitting <code>NumSamples</code> (or passing 0) streams until stopped.</p></div>
+<div class="desc"><div class="syntax">[x, meta] = read(rx, n)</div><p>Reads <code>n</code> samples per channel; <code>meta</code> is the same as for <a href="omnicore.Device.receive.html"><code>receive</code></a> (including <code>EndOfBurst</code>). Samples lost between two <code>read</code> calls (buffer overflow) are recorded in row 1 of <code>meta.Gaps</code>. If a block of data does not arrive within <code>Timeout</code>, what has been received is returned; if no samples at all were received, <code>omnicore:TIMEOUT</code> is raised.</p></div>
+<div class="desc"><div class="syntax">s = stats(rx)</div><p>Returns full stream diagnostics (<code>Running</code>, <code>UsbBytes</code>, <code>Samples</code>, <code>HostDroppedSamples</code>, <code>Headers</code>, <code>Resyncs</code>, <code>HostQueueBytes</code>, <code>HostQueuePeakBytes</code>, <code>UsbQueuePending</code>, <code>TransferErrors</code>, <code>DeviceOverflows</code>, <code>DeviceUnderflows</code>, <code>EventDrops</code>, <code>ElapsedSeconds</code>), retaining the final snapshot after <code>stop(rx)</code>.</p></div>
 <div class="desc"><div class="syntax">stop(rx)</div><p>Stops; unread samples are discarded. You can <code>start</code> again afterwards to begin a new stream (in full duplex, see the <a href="streaming.html">start/stop rules</a>).</p></div>
 <div class="desc"><div class="syntax">delete(rx)</div><p>Stops and releases.</p></div>
 

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hardware Frequency Hopping - OmniCoreSDR</title><link rel="stylesheet" href="omnicore.css"></head>
+<body>
+<div class="crumbs"><a href="index.html">OmniCoreSDR for MATLAB</a> › <a href="functions.html">Functions and Classes</a> › Hardware Frequency Hopping</div>
+<h1>Hardware Frequency Hopping <span class="kind">OC_HOP_ENGINE_AXI</span></h1>
+<p class="purpose">FPGA-timed ultra-wideband Fastlock hopping up to 20,000 hops/s (single direction) or 10,000 hops/s (FDD), with live timing hot-switch</p>
+
+<h2>Overview</h2>
+<p>When running firmware with <code>OC_HOP_ENGINE_AXI</code> (<code>SDK_CMD_1.3</code>+), the FPGA directly drives AD9361 SPI Fastlock profile switches on sample-exact hardware time boundaries across up to 1,024 RX + 1,024 TX pre-calibrated channels (70 MHz – 6 GHz) and an 8,192-step table.</p>
+
+<h2>Methods on omnicore.Device</h2>
+<div class="desc"><div class="syntax">dict = hopPrepare(dev, Name, Value, ...)</div>
+<p>Uploads RX/TX frequency dictionaries and the step sequence, calibrates uncached Fastlock profiles, programs FPGA BRAMs, and returns calibrated 32-byte <code>RxRaw</code> / <code>TxRaw</code> matrices for instant reuse in subsequent runs.</p>
+<ul>
+<li><code>'RxFrequencies'</code>, <code>'RxGains'</code> (−3..76 integer dB), <code>'RxRaw'</code> (<code>N × 32 uint8</code> cache)</li>
+<li><code>'TxFrequencies'</code>, <code>'TxAttenuations'</code> (0..89.75 in 0.25 dB steps) or <code>'TxGains'</code>, <code>'TxRaw'</code></li>
+<li><code>'Steps'</code>: optional struct array with 1-based <code>RxIndex</code>, <code>TxIndex</code> (0 = skip), <code>DwellTicks</code>, <code>Flags</code></li>
+<li><code>'DwellUs'</code> (50–100000 single-dir, 100–100000 FDD), <code>'GuardUs'</code> (0 = 20 µs default, max 1000 µs), or <code>'DwellTicks'</code> / <code>'GuardTicks'</code></li>
+<li>Flags: <code>'Loop'</code> (true), <code>'TrimGhz'</code> (true), <code>'BlankTx'</code> (true), <code>'LockMon'</code> (true), <code>'RxEnable'</code>, <code>'TxEnable'</code>, <code>'SpiDiv'</code> (default 4)</li>
+</ul></div>
+<div class="desc"><div class="syntax">hopArm(dev) / hopArm(dev, 'StartTime', t, ...)</div><p>Hands SPI &amp; <code>CTRL_IN</code> control to the FPGA hop engine and starts immediately (default) or at exact hardware sample time <code>StartTime</code> (seconds) / <code>StartTicks</code> (<code>uint64</code>).</p></div>
+<div class="desc"><div class="syntax">st = hopStop(dev)</div><p>Stops PL hopping, returns SPI ownership to PS, restores pre-hop RF configuration, and returns final hop counters and PLL lock statistics.</p></div>
+<div class="desc"><div class="syntax">st = hopStatus(dev)</div><p>Queries live hop engine state: <code>Capable</code>, <code>Armed</code>, <code>Running</code>, <code>CompletedHops</code>, <code>RxLock</code>, <code>TxLock</code>, <code>SpiUnderruns</code>, <code>RadioUnderruns</code>, <code>RxUnlocks</code>, <code>TxUnlocks</code>, <code>MaxRxLockNs</code>, <code>MaxTxLockNs</code>.</p></div>
+<div class="desc"><div class="syntax">tm = hopTiming(dev) / tm = hopSetTiming(dev, dwellUs, guardUs)</div><p>Reads active timing or atomically hot-switches dwell and guard times on the next hop boundary without stopping running streams or hopping.</p></div>
+
+<h2>Example</h2>
+<pre><code>dev = omnicore.Device('SampleRate', 30.72e6, 'RxChannels', 1, 'RxGainMode', 'manual', 'RxGain', 35);
+freqs = [2.40e9 2.42e9 2.44e9 2.46e9];
+dict = hopPrepare(dev, 'RxFrequencies', freqs, 'DwellUs', 500, 'GuardUs', 30, 'Loop', true);
+hopArm(dev);
+pause(0.1);
+tm = hopSetTiming(dev, 800, 30);                 % live hot-switch
+st = hopStop(dev);
+fprintf('Completed %d hops\n', st.CompletedHops);</code></pre>
+
+<h2>See also</h2>
+<p class="seealso"><a href="omnicore.Device.html">omnicore.Device</a><a href="examples.html">Examples (hop_wideband_sweep)</a><a href="time_pps.html">Hardware Time and PPS</a></p>
+</body></html>

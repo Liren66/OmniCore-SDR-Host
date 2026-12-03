@@ -29,7 +29,9 @@ namespace omnicore_mex {
 
     struct RxOptions {
         SampleType type = SampleType::Single;
-        uint32_t buffer_bytes = 0; // host ring buffer; 0 = library default (64 MiB)
+        uint32_t buffer_bytes = 0;    // host ring buffer; 0 = library default (64 MiB)
+        uint32_t transfer_bytes = 0;  // USB transfer block; 0 = library default (196608)
+        uint32_t usb_queue_depth = 0; // in-flight USB transfers; 0 = library default (32)
     };
 
     class RxSession {
@@ -43,9 +45,12 @@ namespace omnicore_mex {
 
         const RxOptions &options() const { return options_; }
         bool running() const { return stream_ != nullptr; }
-        // Starts now, or with has_time at hardware time `ticks` (a timed RX command).
-        void start(bool has_time = false, uint64_t ticks = 0);
+        // Starts continuous, timed, or armed-timed RX stream.
+        void start(bool timed = false, bool has_time = false, uint64_t ticks = 0, uint32_t num_samples = 0);
+        // Issues och_rx_command on a started timed RX stream.
+        void command(bool now, bool stop_cmd, uint64_t ticks, uint32_t num_samples);
         void stop();
+        mxArray *stats() const;
 
         // Up to n samples per channel, waiting at most `timeout` seconds for each block. Returns
         // fewer rows when the wait runs out after some samples; omnicore:TIMEOUT when none came.
@@ -68,6 +73,7 @@ namespace omnicore_mex {
         DeviceSession &device_;
         RxOptions options_;
         och_stream *stream_ = nullptr;
+        och_stats last_stats_{};
         size_t channels_ = 0;
         uint32_t sample_rate_ = 0; // when the stream started; fallback tick rate
         RxGapTracker tracker_;

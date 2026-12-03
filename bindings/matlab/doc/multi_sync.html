@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multi-Board Sync and MCS - OmniCoreSDR</title><link rel="stylesheet" href="omnicore.css"></head>
+<body>
+<div class="crumbs"><a href="index.html">OmniCoreSDR for MATLAB</a> › <a href="functions.html">Functions and Classes</a> › Multi-Board Sync and MCS</div>
+<h1>Multi-Board Sync and MCS <span class="kind">OC_SYNC_AXI</span></h1>
+<p class="purpose">Synchronize 10 MHz reference clocks, AD9361 Multi-Chip Sync (MCS), and FPGA sample timestamps across multiple boards</p>
+
+<h2>Group synchronization: omnicore.multiSync</h2>
+<div class="desc"><div class="syntax">res = omnicore.multiSync(devs, Name, Value, ...)</div>
+<p>Orchestrates reference lock verification, AD9361 Multi-Chip Sync (MCS), and simultaneous hardware time loading across one or more <code>omnicore.Device</code> handles (<code>devs(1)</code> is master). Configure every board identically and stop all streams before calling.</p>
+<ul>
+<li><code>'Mode'</code>: <code>'chain'</code> (master forwards <code>REF_OUT</code> → next board's <code>10M_EXT</code>, master <code>TRIG</code> → split 1:N to every board's <code>AD9361_SYNC</code>) or <code>'common'</code> (shared external 10 MHz + shared PPS + short <code>TRIG→SYNC</code> loopback jumper on each board)</li>
+<li><code>'MasterExternalRef'</code>: logical, in <code>'chain'</code> mode lock master to its own <code>10M_EXT</code></li>
+<li><code>'Mcs'</code>: logical, run 6-step AD9361 baseband/RF clock sync (default <code>true</code>)</li>
+<li><code>'Loopback'</code>: logical, single-board self-test using internal <code>TRIG→SYNC</code> (set <code>'Mcs', false</code> without external cable)</li>
+<li><code>'LockTimeout'</code> (seconds, default 15), <code>'MonitorPeriod'</code> (40 MHz cycles, 0 = off), <code>'StartTime'</code> (seconds) / <code>'StartTicks'</code> (<code>uint64</code>)</li>
+</ul>
+<p>Returns an <code>N × 1</code> struct array with <code>Locked</code>, <code>Edges</code>, <code>Interval</code>, <code>IntervalError</code>, <code>McsDone</code>, <code>TimeValid</code>, <code>TickRate</code>, <code>TimeAtSync</code>, and <code>TimeAtSyncSeconds</code>.</p></div>
+
+<h2>Low-level per-board sync controls</h2>
+<table>
+<tr><th>Method</th><th>Description</th></tr>
+<tr><td><code>syncStatus(dev)</code></td><td>Read <code>Capable</code>, <code>Ref40Present</code>, <code>Ref40Hz</code>, <code>RefOut</code>, <code>TrigOut</code>, <code>TrigWidth</code>, <code>TrigPeriod</code>, <code>Loopback</code>, <code>SyncCount</code>, <code>PpsCount</code>, <code>TrigCount</code>, <code>McsStep</code>, <code>McsDone</code></td></tr>
+<tr><td><code>setSync(dev, Name, Value)</code></td><td>Configure <code>'RefOut'</code>, <code>'TrigOut'</code>, <code>'TrigFalling'</code>, <code>'TrigWidth'</code>, <code>'TrigPeriod'</code>, <code>'Loopback'</code> (preserving unspecified fields)</td></tr>
+<tr><td><code>syncTrigger(dev, mode)</code></td><td>Emit or arm TRIG pulse: <code>'now'</code>, <code>'at_pps'</code>, or <code>'disarm'</code></td></tr>
+<tr><td><code>syncClear(dev)</code></td><td>Clear latched <code>SyncCount</code> / <code>PpsCount</code> / <code>TrigCount</code> counters</td></tr>
+<tr><td><code>mcsStep(dev, step)</code></td><td>Run manual AD9361 MCS step <code>0..5</code> (streams must be stopped)</td></tr>
+</table>
+
+<h2>Examples</h2>
+<details open><summary>Two-board coherent chain sync</summary>
+<pre><code>d1 = omnicore.Device(serial1, 'SampleRate', 30.72e6);
+d2 = omnicore.Device(serial2, 'SampleRate', 30.72e6);
+res = omnicore.multiSync([d1 d2], 'Mode', 'chain', 'Mcs', true, 'StartTime', 0);
+t0 = time(d1) + 0.5;
+[x1, ~] = receive(d1, 65536, 'StartTime', t0);
+[x2, ~] = receive(d2, 65536, 'StartTime', t0);</code></pre></details>
+<details><summary>Single-board loopback test (no external cables)</summary>
+<pre><code>dev = omnicore.Device('SampleRate', 30.72e6);
+res = omnicore.multiSync(dev, 'Mode', 'chain', 'Loopback', true, 'Mcs', false, 'StartTime', 1.0);</code></pre></details>
+
+<h2>See also</h2>
+<p class="seealso"><a href="time_pps.html">Hardware Time and PPS</a><a href="examples.html">Examples (two_channel_doa)</a></p>
+</body></html>

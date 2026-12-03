@@ -9,9 +9,9 @@
 
 | 状态 | 内容 |
 |---|---|
-| 已实机验证（macOS，MATLAB R2024b，Apple Silicon） | 设备与射频参数、单次采集与连续接收（含丢样报告）、突发 / 定时 / 循环发射、全双工、System object、Simulink、8bit 2T2R 61.44 MSPS、内部 PPS 对时 |
-| 已实现、待实机验证 | Windows（MSVC 编译的 MEX）、Linux、外部 10 MHz + PPS、Ctrl+C 打断长调用（`OCH_MATLAB_CTRL_C`）、R2018a 实际加载；应用示例 `fm_radio`、`fm_loopback`、`video_link`、`sdr_scope` 接设备运行（模拟模式已验证） |
-| 不支持 | 多板同步、FIR 装载、时钟链手动配置（用 `och` 命令行）；Simulink 代码生成 |
+| 已实机验证（macOS R2024b Apple Silicon；Windows 11 R2025a MSVC） | 设备与射频参数、单次采集与连续接收（含丢样报告与 `RxStream.command` 定时多突发）、突发 / 定时 / 循环发射、全双工、System object、Simulink、8bit 2T2R 61.44 MSPS、内部 PPS 对时、AD9361 硬件 FIR + `.ftr` + 6 级时钟链、FPGA Fastlock 跳频（10k/20k hops/s + 在线 `hopSetTiming` 热切）、单板环回 `multiSync`、流 `stats`、`powerStatus`、原始 SDK `command`、`firmwareInfo` / `firmwareQuery` |
+| 已实现、待专用硬件环境验证 | Linux、外部 10 MHz + PPS 线缆实测、物理多板级联/共源线缆同步（`omnicore.multiSync` 多机组）、CH32 EP0 实机写入（`firmwareUpdate` / 切 Bootloader）、Ctrl+C 打断长调用（`OCH_MATLAB_CTRL_C`）、R2018a 实际加载 |
+| 不支持 | Simulink 代码生成 |
 
 ## 安装
 
@@ -88,6 +88,20 @@ help omnicore                 % 包内容列表
 | `duplex_system_objects.m` | `Receiver` + `Transmitter` 帧式全双工，运行中改频率 |
 | `timed_burst_loopback.m` | 定时 TX 突发 + 定时 RX，测回环延迟（需要 TX1 → 衰减器 → RX1） |
 | `simulink_duplex_example.m` | 用脚本搭建并运行 Simulink 全双工模型 |
+
+以下 9 个示例依赖 **Communications Toolbox**（`lte_image_transceiver.m` 另依赖 **LTE Toolbox**，参考 MathWorks *Communications Toolbox Support Package for Xilinx Zynq-Based Radio* 设计并结合 OmniCoreSDR 新硬件特性），同样全部支持 `'Simulate', true`：
+
+| 文件 | 内容 |
+|---|---|
+| `qpsk_transceiver.m` | QPSK 端到端收发器：Barker-13 帧同步、根升余弦成形/匹配滤波、粗/细载波与符号定时同步、四相模糊消除、CRC-16 与 BER/EVM |
+| `freq_offset_calibration.m` | 连续复单音发射与收发载波频偏标定（Hz 与 ppm）、SNR、6 级时钟链及参考锁相状态查看 |
+| `ofdm_transceiver.m` | 导频辅助 CP-OFDM（`QPSK` / `16QAM`）：`comm.OFDMModulator`/`Demodulator`、Schmidl-Cox 频偏估计、LS 信道均衡与导频相位跟踪 |
+| `adsb_receiver.m` | 1090 MHz Mode-S 扩展电文（DF17）12 MSPS PPM 解码、CRC-24 校验、ICAO 24 位地址、航班号与高度解析 |
+| `fir_filter_demo.m` | 设计线性相位 FIR、解析 ADI `.ftr`、用 `omnicore.quantizeFir` 量化后写入 AD9361 硬件 FIR，实测对比开/关带外抑制 |
+| `hop_wideband_sweep.m` | FPGA Fastlock 宽带高速扫频：`hopPrepare`（冷校准 + `RxRaw` 缓存秒复载）、时间戳切片拼接频谱及运行中 `hopSetTiming` 无缝热切 |
+| `two_channel_doa.m` | 双通道相干接收校准与 Bartlett / MUSIC 到达角估计（可结合 `omnicore.multiSync` 扩展到多板阵列） |
+| `fhss_transceiver.m` | 跳频扩频（FHSS）全双工通信收发：TX/RX 同步 Fastlock 跳频、Zadoff-Chu 逐跳相位跟踪、跨跳交织、Viterbi FEC 抗窄带干扰与 CRC-16 |
+| `lte_image_transceiver.m` | 3GPP LTE 下行图像收发（`lteRMCDLTool`、频偏校正、小区搜索、OFDM 解调、信道估计、PBCH/MIB、PDSCH 与 DL-SCH Turbo 译码、PSNR/EVM/BER），需 **LTE Toolbox** |
 
 ## 设备
 
@@ -255,6 +269,73 @@ dev.ClockSource = 'external';           % 外部 10 MHz 参考，见 [参考时�
 - 改采样率会让硬件时间重新开始。时间设过时，给 `omnicore:TimeInvalidated` 警告。硬件时间的“有效”状态在关闭、重新打开设备后仍然保留。
 
 **事件**：`e = events(dev)` 取出设备事件（最多保留最近 256 条），字段为 `Type`、`Message`、`HwTime`、`HwTicks`、`Count`、`HostTime`。USB 传输错误还会在下一次调用返回时，合并成一条 `omnicore:Transport` 警告。
+
+## AD9361 硬件 FIR 与时钟链
+
+从 0.9.0 起 AD9361 硬件 FIR 默认旁路关闭。MATLAB 支持直接读回、上传（支持 `.ftr` 文件或通过 `omnicore.quantizeFir` 自动量化浮点数滤波器）、原子性联合开关以及 6 级时钟链查询/设置：
+
+```matlab
+c = clock(dev);                                   % ReferenceHz、Rx [6]、Tx [6]
+h = rcosdesign(0.25, 12, 4, 'sqrt');
+q = omnicore.quantizeFir(h, 'Direction', 'rx', 'Factor', 1);
+s = setFir(dev, 'rx', q.Coefficients, 'Factor', 1, 'GainDb', q.GainDb, 'Enable', true);
+
+% 直接加载 ADI .ftr 文件（支持 'rx'、'tx' 或 'both'）：
+sb = setFir(dev, 'both', 'examples/fir/identity16.ftr', 'Enable', true);
+setFirEnabled(dev, false, false);                 % 原子性开关收发两路 FIR
+dev.RxFirEnable = true;                           % 单向开关（保留另一方向当前状态）
+r = testReference(dev);                           % ADF4002 闪烁 D5 自检
+```
+
+## 硬件高速跳频（OC_HOP_ENGINE_AXI）
+
+固件支持 `OC_HOP_ENGINE_AXI`（`SDK_CMD_1.3`+）时，FPGA 可按样点精确边界控制 AD9361 Fastlock 跳频，最高 20,000 hops/s（单向）或 10,000 hops/s（FDD）：
+
+```matlab
+dict = hopPrepare(dev, 'RxFrequencies', [2.40e9 2.42e9 2.44e9 2.46e9], ...
+                  'RxGains', 35, 'DwellUs', 500, 'GuardUs', 30, 'Loop', true);
+% 后续可直接复用校准好的 32 字节 RxRaw 缓存，跳过 VCO 校准秒级装载：
+dict2 = hopPrepare(dev, 'RxFrequencies', [2.40e9 2.42e9 2.44e9 2.46e9], ...
+                   'RxGains', 35, 'RxRaw', dict.RxRaw, 'DwellUs', 500, 'GuardUs', 30);
+
+hopArm(dev);                                      % 或 hopArm(dev, 'StartTime', t)
+tm = hopSetTiming(dev, 800, 30);                  % 不停流/不停跳频热切换速度
+st = hopStop(dev);
+```
+
+## 多板同步与 MCS
+
+调用多板同步前需将所有板卡设为相同配置并停止所有流（`devs(1)` 为主机）：
+
+```matlab
+res = omnicore.multiSync([dev1 dev2], 'Mode', 'chain', 'Mcs', true, 'StartTime', 0);
+% 单板无外接线缆环回自检：
+res1 = omnicore.multiSync(dev1, 'Mode', 'chain', 'Loopback', true, 'Mcs', false);
+% 底层单板控制与手动 MCS：
+ss = syncStatus(dev1);
+setSync(dev1, 'RefOut', true, 'TrigOut', true, 'TrigWidth', 80);
+syncTrigger(dev1, 'now'); syncClear(dev1); mcsStep(dev1, 0);
+```
+
+## 定时多突发 RX 与流统计
+
+- 单 `RxStream` 连续执行多次定时采集：`start(rx, 'Timed', true)` 后，反复调用 `command(rx, 'StartTime', t, 'NumSamples', N)` 与 `read(rx, N)`（突发结尾 `meta.EndOfBurst` 为 true）。
+- 可在 `receive`、`transmit`、`transmitRepeat`、`rxStream`、`txStream` 中传入 `'TransferBytes'`（16384 的倍数，16384..1048576）和 `'UsbQueueDepth'`（2..128）。
+- 用 `stats(rx)` / `stats(tx)` 读取 USB 字节数、队列峰值、溢出/欠流与耗时（`stop` 后仍保留最终快照）。
+
+## 供电状态、原始 SDK 命令与桥接固件
+
+```matlab
+p = powerStatus(dev);                             % USB-C HD3SS3220 3A 能力查询
+reply = command(dev, 'system_info?');             % 发送原始 SDK 命令
+fwOpen = firmwareInfo(dev);                       % 当前打开设备缓存的 CH32 固件信息
+delete(dev);                                      % 以下 USB EP0 固件工具须先关闭设备
+
+fw = omnicore.firmwareQuery();                    % 查询实时版本与 Bootloader 状态
+img = omnicore.firmwareReadImage('bridge.ocfw');  % 校验 .ocfw 文件头与 CRC32
+% omnicore.firmwareUpdate('bridge.ocfw', 'Progress', true);
+% omnicore.firmwareEnterBootloader(); omnicore.firmwareStartApp();
+```
 
 ## 错误、中断与卸载
 

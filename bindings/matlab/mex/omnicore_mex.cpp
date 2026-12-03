@@ -45,6 +45,34 @@
 
 using namespace omnicore_mex;
 
+namespace omnicore_mex {
+    mxArray *firmware_info_to_struct(const och_firmware_info &f) {
+        auto fmt_ver = [](uint32_t v) -> std::string {
+            if (!v) return "";
+            return std::to_string((v >> 16) & 0xFFu) + "." + std::to_string((v >> 8) & 0xFFu) + "." +
+                   std::to_string(v & 0xFFu);
+        };
+        const char *mode = f.mode == OCH_FW_MODE_APP          ? "app"
+                         : f.mode == OCH_FW_MODE_BOOTLOADER ? "bootloader"
+                                                            : "legacy";
+        return StructBuilder()
+                .add("Mode", make_string(mode))
+                .add("RunningVersion", make_string(fmt_ver(f.running_version)))
+                .add("BootloaderVersion", make_string(fmt_ver(f.bootloader_version)))
+                .add("AppVersion", make_string(fmt_ver(f.app_version)))
+                .add("RunningVersionRaw", make_double(double(f.running_version)))
+                .add("BootloaderVersionRaw", make_double(double(f.bootloader_version)))
+                .add("AppVersionRaw", make_double(double(f.app_version)))
+                .add("AppProgrammed", make_bool((f.app_status & OCH_FW_APP_PROGRAMMED) != 0))
+                .add("AppHeaderOk", make_bool((f.app_status & OCH_FW_APP_HEADER_OK) != 0))
+                .add("AppImageOk", make_bool((f.app_status & OCH_FW_APP_IMAGE_OK) != 0))
+                .add("AppMaxSize", make_double(double(f.app_max_size)))
+                .add("Serial", make_string(f.serial))
+                .add("BuildId", make_string(f.build_id))
+                .build();
+    }
+} // namespace omnicore_mex
+
 namespace {
     // Reports outlive run(): mexErrMsgIdAndTxt / mexWarnMsgIdAndTxt may longjmp, so they are called
     // only from mexFunction after every C++ object of the call has been destroyed.
@@ -135,6 +163,10 @@ namespace {
                 if (b < 1 << 20 || b > 4294967295.0 || b != std::floor(b))
                     throw invalid_argument("BufferBytes must be a whole number from 1 MiB to 4 GiB");
                 o.buffer_bytes = uint32_t(b);
+            } else if (name == "TransferBytes") {
+                o.transfer_bytes = validate_transfer_bytes(v);
+            } else if (name == "UsbQueueDepth") {
+                o.usb_queue_depth = validate_usb_queue_depth(v);
             } else if (name == "Timeout" && call) {
                 call->timeout = to_scalar(v, "Timeout");
             } else if (name == "StartTime" && call) {
@@ -160,6 +192,10 @@ namespace {
                 if (b < 1 << 20 || b > 4294967295.0 || b != std::floor(b))
                     throw invalid_argument("BufferBytes must be a whole number from 1 MiB to 4 GiB");
                 o.buffer_bytes = uint32_t(b);
+            } else if (name == "TransferBytes") {
+                o.transfer_bytes = validate_transfer_bytes(v);
+            } else if (name == "UsbQueueDepth") {
+                o.usb_queue_depth = validate_usb_queue_depth(v);
             } else if (name == "Timeout" && call) {
                 call->timeout = to_scalar(v, "Timeout");
             } else if (name == "StartTime" && call) {
@@ -187,6 +223,31 @@ namespace {
         if (v < 0 || v != std::floor(v) || v > 9007199254740992.0)
             throw invalid_argument(std::string(what) + " must be a whole number of samples");
         return size_t(v);
+    }
+
+    och_direction to_direction(const mxArray *a) {
+        const std::string d = to_string(a, "direction");
+        if (d == "rx" || d == "RX") return OCH_RX;
+        if (d == "tx" || d == "TX") return OCH_TX;
+        throw invalid_argument("direction must be 'rx' or 'tx'");
+    }
+
+    void firmware_progress_cb(void *user, uint32_t stage, uint32_t done, uint32_t total) {
+        const bool *show = static_cast<const bool *>(user);
+        if (!show || !*show) return;
+        const char *label = stage == OCH_FW_STAGE_BOOTLOADER ? "bootloader"
+                          : stage == OCH_FW_STAGE_ERASE      ? "erase"
+                          : stage == OCH_FW_STAGE_WRITE      ? "write"
+                          : stage == OCH_FW_STAGE_VERIFY     ? "verify"
+                          : stage == OCH_FW_STAGE_RESTART    ? "restart"
+                                                             : "stage";
+        if (total > 1)
+            mexPrintf("OmniCore firmware [%s]: %u / %u bytes\n", label, done, total);
+        else if (done == total)
+            mexPrintf("OmniCore firmware [%s]: done\n", label);
+        else
+            mexPrintf("OmniCore firmware [%s]: starting\n", label);
+        mexEvalString("drawnow('limitrate');");
     }
 
     mxArray *device_list() {
@@ -268,8 +329,70 @@ namespace {
         } else if (command == "rx_start") {
             need_args(nrhs, 2, "rx_start");
             RxSession &rx = registry.rx(to_id(prhs[1]));
-            const bool has_time = nrhs > 2 && !mxIsEmpty(prhs[2]);
-            rx.start(has_time, has_time ? rx.device().to_ticks(to_scalar(prhs[2], "StartTime")) : 0);
+            bool timed = false, has_time = false;
+            uint64_t ticks = 0;
+            uint32_t num_samples = 0;
+            if (nrhs > 2 && !mxIsEmpty(prhs[2])) {
+                if (mxIsStruct(prhs[2])) {
+                    if (mxGetNumberOfElements(prhs[2]) != 1)
+                        throw invalid_argument("rx_start options must be a scalar struct");
+                    const int nf = mxGetNumberOfFields(prhs[2]);
+                    for (int i = 0; i < nf; ++i) {
+                        const std::string fn = mxGetFieldNameByNumber(prhs[2], i);
+                        const mxArray *fv = mxGetFieldByNumber(prhs[2], 0, i);
+                        if (fn == "StartTime") {
+                            has_time = true;
+                            ticks = rx.device().to_ticks(to_scalar(fv, "StartTime"));
+                        } else if (fn == "Timed") {
+                            timed = to_bool(fv, "Timed");
+                        } else if (fn == "NumSamples") {
+                            const size_t ns = to_count(fv, "NumSamples");
+                            if (ns > 4294967295ULL) throw invalid_argument("NumSamples must fit in uint32");
+                            num_samples = static_cast<uint32_t>(ns);
+                        } else {
+                            throw invalid_argument("unknown rx_start option '" + fn + "'");
+                        }
+                    }
+                } else {
+                    has_time = true;
+                    ticks = rx.device().to_ticks(to_scalar(prhs[2], "StartTime"));
+                }
+            }
+            rx.start(timed, has_time, ticks, num_samples);
+        } else if (command == "rx_command") {
+            need_args(nrhs, 3, "rx_command");
+            RxSession &rx = registry.rx(to_id(prhs[1]));
+            const mxArray *s = prhs[2];
+            if (!mxIsStruct(s) || mxGetNumberOfElements(s) != 1)
+                throw invalid_argument("rx_command options must be a scalar struct");
+            bool now = false, stop_cmd = false, has_time = false;
+            uint64_t ticks = 0;
+            uint32_t num_samples = 0;
+            const int nf = mxGetNumberOfFields(s);
+            for (int i = 0; i < nf; ++i) {
+                const std::string fn = mxGetFieldNameByNumber(s, i);
+                const mxArray *fv = mxGetFieldByNumber(s, 0, i);
+                if (fn == "StartTime") {
+                    has_time = true;
+                    ticks = rx.device().to_ticks(to_scalar(fv, "StartTime"));
+                } else if (fn == "Now") {
+                    now = to_bool(fv, "Now");
+                } else if (fn == "Stop") {
+                    stop_cmd = to_bool(fv, "Stop");
+                } else if (fn == "NumSamples") {
+                    const size_t ns = to_count(fv, "NumSamples");
+                    if (ns > 4294967295ULL) throw invalid_argument("NumSamples must fit in uint32");
+                    num_samples = static_cast<uint32_t>(ns);
+                } else {
+                    throw invalid_argument("unknown rx_command option '" + fn + "'");
+                }
+            }
+            if (!stop_cmd && !now && !has_time) now = true;
+            if (has_time && now) throw invalid_argument("rx_command cannot specify both StartTime and Now");
+            rx.command(now, stop_cmd, ticks, num_samples);
+        } else if (command == "rx_stats") {
+            need_args(nrhs, 2, "rx_stats");
+            plhs[0] = registry.rx(to_id(prhs[1])).stats();
         } else if (command == "rx_stop") {
             need_args(nrhs, 2, "rx_stop");
             registry.rx(to_id(prhs[1])).stop();
@@ -322,6 +445,131 @@ namespace {
             need_args(nrhs, 2, "tx_state");
             const TxSession &tx = registry.tx(to_id(prhs[1]));
             plhs[0] = StructBuilder().add("Active", make_bool(tx.active())).add("Repeating", make_bool(tx.repeating())).build();
+        } else if (command == "tx_stats") {
+            need_args(nrhs, 2, "tx_stats");
+            plhs[0] = registry.tx(to_id(prhs[1])).stats();
+        } else if (command == "fir_get") {
+            need_args(nrhs, 3, "fir_get");
+            plhs[0] = registry.device(to_id(prhs[1])).fir_get(to_direction(prhs[2]));
+        } else if (command == "fir_set") {
+            need_args(nrhs, 4, "fir_set");
+            plhs[0] = registry.device(to_id(prhs[1])).fir_set(to_direction(prhs[2]), prhs[3]);
+        } else if (command == "fir_enable") {
+            need_args(nrhs, 4, "fir_enable");
+            registry.device(to_id(prhs[1])).fir_enable(to_bool(prhs[2], "rxEnable"), to_bool(prhs[3], "txEnable"));
+        } else if (command == "clock_get") {
+            need_args(nrhs, 2, "clock_get");
+            plhs[0] = registry.device(to_id(prhs[1])).clock_get();
+        } else if (command == "clock_set") {
+            need_args(nrhs, 4, "clock_set");
+            plhs[0] = registry.device(to_id(prhs[1])).clock_set(prhs[2], prhs[3], warnings);
+        } else if (command == "set_sample_rate") {
+            need_args(nrhs, 3, "set_sample_rate");
+            const double rate = to_scalar(prhs[2], "SampleRate");
+            if (!std::isfinite(rate) || rate <= 0 || rate != std::floor(rate) || rate > 4294967295.0)
+                throw invalid_argument("SampleRate must be a positive integer Hz");
+            plhs[0] = registry.device(to_id(prhs[1])).set_sample_rate(static_cast<uint32_t>(std::llround(rate)), warnings);
+        } else if (command == "test_reference") {
+            need_args(nrhs, 2, "test_reference");
+            plhs[0] = registry.device(to_id(prhs[1])).test_reference();
+        } else if (command == "hop_prepare") {
+            need_args(nrhs, 3, "hop_prepare");
+            plhs[0] = registry.device(to_id(prhs[1])).hop_prepare(prhs[2]);
+        } else if (command == "hop_arm") {
+            need_args(nrhs, 2, "hop_arm");
+            registry.device(to_id(prhs[1])).hop_arm(nrhs > 2 ? prhs[2] : nullptr);
+        } else if (command == "hop_stop") {
+            need_args(nrhs, 2, "hop_stop");
+            plhs[0] = registry.device(to_id(prhs[1])).hop_stop();
+        } else if (command == "hop_status") {
+            need_args(nrhs, 2, "hop_status");
+            plhs[0] = registry.device(to_id(prhs[1])).hop_status();
+        } else if (command == "hop_set_timing") {
+            need_args(nrhs, 4, "hop_set_timing");
+            plhs[0] = registry.device(to_id(prhs[1]))
+                              .hop_set_timing(to_scalar(prhs[2], "DwellUs"), to_scalar(prhs[3], "GuardUs"));
+        } else if (command == "hop_get_timing") {
+            need_args(nrhs, 2, "hop_get_timing");
+            plhs[0] = registry.device(to_id(prhs[1])).hop_get_timing();
+        } else if (command == "sync_status") {
+            need_args(nrhs, 2, "sync_status");
+            plhs[0] = registry.device(to_id(prhs[1])).sync_status();
+        } else if (command == "sync_set") {
+            need_args(nrhs, 3, "sync_set");
+            plhs[0] = registry.device(to_id(prhs[1])).sync_set(prhs[2]);
+        } else if (command == "sync_trigger") {
+            need_args(nrhs, 3, "sync_trigger");
+            registry.device(to_id(prhs[1])).sync_trigger(to_string(prhs[2], "mode"));
+        } else if (command == "sync_clear") {
+            need_args(nrhs, 2, "sync_clear");
+            registry.device(to_id(prhs[1])).sync_clear();
+        } else if (command == "mcs_step") {
+            need_args(nrhs, 3, "mcs_step");
+            const double st = to_scalar(prhs[2], "step");
+            if (!std::isfinite(st) || st < 0 || st > 5 || st != std::floor(st))
+                throw invalid_argument("mcs_step must be an integer 0..5");
+            registry.device(to_id(prhs[1])).mcs_step(static_cast<uint32_t>(std::llround(st)));
+        } else if (command == "multi_sync") {
+            need_args(nrhs, 2, "multi_sync");
+            const auto ids = to_uint64_vector(prhs[1], "devices");
+            if (ids.empty()) throw invalid_argument("multi_sync requires at least one device handle");
+            std::vector<DeviceSession *> devs;
+            devs.reserve(ids.size());
+            for (size_t i = 0; i < ids.size(); ++i) {
+                for (size_t j = 0; j < i; ++j)
+                    if (ids[i] == ids[j]) throw invalid_argument("multi_sync devices must be distinct");
+                devs.push_back(&registry.device(ids[i]));
+            }
+            plhs[0] = DeviceSession::multi_sync(devs, nrhs > 2 ? prhs[2] : nullptr);
+        } else if (command == "power_status") {
+            need_args(nrhs, 2, "power_status");
+            const double timeout = nrhs > 2 && !mxIsEmpty(prhs[2]) ? to_scalar(prhs[2], "Timeout") : 0.2;
+            plhs[0] = registry.device(to_id(prhs[1])).power_status(timeout);
+        } else if (command == "command") {
+            need_args(nrhs, 3, "command");
+            const double timeout = nrhs > 3 && !mxIsEmpty(prhs[3]) ? to_scalar(prhs[3], "Timeout") : 5.0;
+            plhs[0] = registry.device(to_id(prhs[1])).raw_command(to_string(prhs[2], "command"), timeout);
+        } else if (command == "firmware_info") {
+            need_args(nrhs, 2, "firmware_info");
+            plhs[0] = registry.device(to_id(prhs[1])).firmware_info();
+        } else if (command == "firmware_query") {
+            const std::string serial = nrhs > 1 && !mxIsEmpty(prhs[1]) ? to_string(prhs[1], "serial") : std::string();
+            auto f = och_struct<och_firmware_info>();
+            check(och_firmware_query(serial.empty() ? nullptr : serial.c_str(), &f), "firmware_query");
+            plhs[0] = firmware_info_to_struct(f);
+        } else if (command == "firmware_read_image") {
+            need_args(nrhs, 2, "firmware_read_image");
+            const std::string path = to_string(prhs[1], "path");
+            if (path.empty()) throw invalid_argument("firmware_read_image path must not be empty");
+            auto img = och_struct<och_firmware_image>();
+            check(och_firmware_read_image(path.c_str(), &img), "firmware_read_image");
+            const uint32_t v = img.version;
+            const std::string vs = std::to_string((v >> 16) & 0xFFu) + "." + std::to_string((v >> 8) & 0xFFu) + "." +
+                                   std::to_string(v & 0xFFu);
+            plhs[0] = StructBuilder()
+                              .add("Version", make_string(vs))
+                              .add("VersionRaw", make_double(double(img.version)))
+                              .add("ImageSize", make_double(double(img.image_size)))
+                              .add("ImageCrc32", make_double(double(img.image_crc32)))
+                              .add("BuildUnix", make_double(double(img.build_unix)))
+                              .add("BuildId", make_string(img.build_id))
+                              .build();
+        } else if (command == "firmware_update") {
+            need_args(nrhs, 3, "firmware_update");
+            const std::string serial = !mxIsEmpty(prhs[1]) ? to_string(prhs[1], "serial") : std::string();
+            const std::string path = to_string(prhs[2], "path");
+            if (path.empty()) throw invalid_argument("firmware_update path must not be empty");
+            bool show = nrhs > 3 && !mxIsEmpty(prhs[3]) ? to_bool(prhs[3], "Progress") : true;
+            check(och_firmware_update(serial.empty() ? nullptr : serial.c_str(), path.c_str(), firmware_progress_cb,
+                                      &show),
+                  "firmware_update");
+        } else if (command == "firmware_enter_bootloader") {
+            const std::string serial = nrhs > 1 && !mxIsEmpty(prhs[1]) ? to_string(prhs[1], "serial") : std::string();
+            check(och_firmware_enter_bootloader(serial.empty() ? nullptr : serial.c_str()),
+                  "firmware_enter_bootloader");
+        } else if (command == "firmware_start_app") {
+            const std::string serial = nrhs > 1 && !mxIsEmpty(prhs[1]) ? to_string(prhs[1], "serial") : std::string();
+            check(och_firmware_start_app(serial.empty() ? nullptr : serial.c_str()), "firmware_start_app");
         } else {
             throw invalid_argument("unknown command '" + command + "'");
         }

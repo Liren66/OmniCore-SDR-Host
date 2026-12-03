@@ -35,6 +35,26 @@
 <tr><td><a href="omnicore.Device.time.html"><code>time</code>, <code>timeTicks</code>, <code>setTime</code>, <code>lastPPS</code></a></td><td>Hardware time (sample count) and PPS time alignment</td></tr>
 </table>
 
+<h2>AD9361 FIR and Clocks</h2>
+<table>
+<tr><td><a href="fir_clock.html"><code>fir</code>, <code>setFir</code>, <code>setFirEnabled</code></a></td><td>Read, upload, and enable AD9361 hardware RX/TX FIR filters</td></tr>
+<tr><td><a href="fir_clock.html"><code>omnicore.readFtr</code>, <code>omnicore.quantizeFir</code></a></td><td>Parse ADI <code>.ftr</code> files and quantize normalized impulse responses to 16-bit taps</td></tr>
+<tr><td><a href="fir_clock.html"><code>clock</code>, <code>setClock</code>, <code>setSampleRate</code>, <code>testReference</code></a></td><td>Inspect/program the 6-stage clock chain and self-test the 10 MHz reference</td></tr>
+</table>
+
+<h2>Hardware Hopping and Multi-Board Sync</h2>
+<table>
+<tr><td><a href="hopping.html"><code>hopPrepare</code>, <code>hopArm</code>, <code>hopStop</code>, <code>hopStatus</code>, <code>hopTiming</code>, <code>hopSetTiming</code></a></td><td>FPGA Fastlock frequency hopping (10k/20k hops/s) and live dwell hot-switch</td></tr>
+<tr><td><a href="multi_sync.html"><code>omnicore.multiSync</code></a></td><td>Group reference lock check, AD9361 MCS, and synchronized time load</td></tr>
+<tr><td><a href="multi_sync.html"><code>syncStatus</code>, <code>setSync</code>, <code>syncTrigger</code>, <code>syncClear</code>, <code>mcsStep</code></a></td><td>Per-board <code>REF_OUT</code> / <code>TRIG</code> / <code>SYNC</code> control and manual MCS steps</td></tr>
+</table>
+
+<h2>Power, Commands, and Bridge Firmware</h2>
+<table>
+<tr><td><a href="firmware_power.html"><code>powerStatus</code>, <code>command</code>, <code>firmwareInfo</code></a></td><td>USB-C power advertisement, raw SDK text commands, cached bridge firmware version</td></tr>
+<tr><td><a href="firmware_power.html"><code>firmwareQuery</code>, <code>firmwareReadImage</code>, <code>firmwareUpdate</code>, <code>firmwareEnterBootloader</code>, <code>firmwareStartApp</code></a></td><td>CH32 USB bridge firmware inspection and EP0 flashing utilities</td></tr>
+</table>
+
 <h2>Help</h2>
 <table>
 <tr><td><a href="omnicore.doc.html"><code>omnicore.doc</code></a></td><td>Open this documentation in the Help browser</td></tr>

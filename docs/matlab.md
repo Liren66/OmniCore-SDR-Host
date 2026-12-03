@@ -9,9 +9,9 @@ MATLAB R2018a and later are supported. The code does not use `arguments` blocks 
 
 | Status | Details |
 |---|---|
-| Verified on hardware (macOS, MATLAB R2024b, Apple Silicon) | Device and RF parameters, one-shot capture and continuous receive (including drop reporting), burst / timed / looped transmit, full duplex, System objects, Simulink, 8-bit 2T2R 61.44 MSPS, internal PPS time alignment |
-| Implemented, awaiting hardware verification | Windows (MSVC-built MEX), Linux, external 10 MHz + PPS, interrupting long calls with Ctrl+C (`OCH_MATLAB_CTRL_C`), actual loading on R2018a; running the application examples `fm_radio`, `fm_loopback`, `video_link`, and `sdr_scope` with a device (simulation mode verified) |
-| Not supported | Multi-board sync, FIR loading, manual clock chain configuration (use the `och` command line); Simulink code generation |
+| Verified on hardware (macOS R2024b Apple Silicon; Windows 11 R2025a MSVC) | Device and RF parameters, one-shot capture and continuous receive (including drop reporting and timed multi-burst `RxStream.command`), burst / timed / looped transmit, full duplex, System objects, Simulink, 8-bit 2T2R 61.44 MSPS, internal PPS time alignment, AD9361 hardware FIR + `.ftr` + 6-stage clock chain, FPGA Fastlock frequency hopping (10k/20k hops/s + live `hopSetTiming`), single-board loopback `multiSync`, stream `stats`, `powerStatus`, raw SDK `command`, `firmwareInfo` / `firmwareQuery` |
+| Implemented, awaiting specialized hardware fixtures | Linux, external 10 MHz + PPS physical wiring, multi-board physical chain/common cable sync (`OMNICORE_TEST_SERIAL` group), CH32 EP0 flash write (`firmwareUpdate` / bootloader switch), `OCH_MATLAB_CTRL_C`, R2018a load |
+| Not supported | Simulink code generation |
 
 ## Installation
 
@@ -88,6 +88,20 @@ The application examples in `examples/` can all run without a device using `'Sim
 | `duplex_system_objects.m` | Framed full duplex with `Receiver` + `Transmitter`, changing frequency while running |
 | `timed_burst_loopback.m` | Timed TX burst + timed RX to measure loopback latency (needs TX1 → attenuator → RX1) |
 | `simulink_duplex_example.m` | Build and run a Simulink full-duplex model from a script |
+
+The following 9 examples use **Communications Toolbox** (`lte_image_transceiver.m` also uses **LTE Toolbox**), modeled after MathWorks *Communications Toolbox Support Package for Xilinx Zynq-Based Radio* and OmniCoreSDR hardware capabilities; all of them also support `'Simulate', true`:
+
+| File | Contents |
+|---|---|
+| `qpsk_transceiver.m` | End-to-end QPSK transmitter/receiver: Barker-13 framing, RRC filtering, coarse/fine carrier & symbol sync, 4-way phase ambiguity resolution, CRC-16, BER/EVM |
+| `freq_offset_calibration.m` | Transmit a continuous tone, measure Tx-to-Rx carrier frequency offset (Hz & ppm), SNR, clock chain, and oscillator lock status |
+| `ofdm_transceiver.m` | Pilot-assisted CP-OFDM (`QPSK` / `16QAM`) with `comm.OFDMModulator`/`Demodulator`, Schmidl-Cox CFO estimation, LS equalization, and common phase tracking |
+| `adsb_receiver.m` | 1090 MHz Mode-S Extended Squitter (DF17) PPM receiver at 12 MSPS with CRC-24 validation, ICAO address, callsign, and altitude decoding |
+| `fir_filter_demo.m` | Design linear-phase FIR taps, parse ADI `.ftr` files, quantize with `omnicore.quantizeFir`, load AD9361 hardware FIR, and compare before/after stopband rejection |
+| `hop_wideband_sweep.m` | FPGA Fastlock wideband sweep using `hopPrepare` (cold + `RxRaw` cache reuse), timestamp-aligned stitching, and live `hopSetTiming` dwell hot-switch |
+| `two_channel_doa.m` | Coherent 2-channel RX calibration and Angle-of-Arrival (Bartlett & MUSIC) estimation (with multi-board extension via `omnicore.multiSync`) |
+| `fhss_transceiver.m` | Frequency-hopping spread spectrum (FHSS) FDD transceiver: synchronous TX/RX Fastlock hopping, Zadoff-Chu per-hop phase tracking, cross-hop interleaving, Viterbi FEC anti-jamming, and CRC-16 |
+| `lte_image_transceiver.m` | 3GPP LTE downlink image transmission & reception (`lteRMCDLTool`, CFO/cell search, OFDM demod, channel estimate, PBCH/MIB, PDSCH & DL-SCH Turbo decoding, PSNR/EVM/BER); requires **LTE Toolbox** |
 
 ## Device
 
@@ -255,6 +269,73 @@ dev.ClockSource = 'external';           % external 10 MHz reference, see [Refere
 - Changing the sample rate restarts the hardware time. If the time had been set, an `omnicore:TimeInvalidated` warning is given. The "valid" state of the hardware time persists after closing and reopening the device.
 
 **Events**: `e = events(dev)` retrieves device events (the most recent 256 are kept), with fields `Type`, `Message`, `HwTime`, `HwTicks`, `Count`, `HostTime`. USB transfer errors are also merged into one `omnicore:Transport` warning when the next call returns.
+
+## AD9361 hardware FIR and clock chain
+
+Since 0.9.0, the AD9361 hardware FIR is bypassed by default at boot. MATLAB provides direct readback, coefficient upload (`.ftr` files or floating-point impulse responses quantized via `omnicore.quantizeFir`), atomic RX/TX enabling, and 6-stage clock control:
+
+```matlab
+c = clock(dev);                                   % ReferenceHz, Rx [6], Tx [6]
+h = rcosdesign(0.25, 12, 4, 'sqrt');
+q = omnicore.quantizeFir(h, 'Direction', 'rx', 'Factor', 1);
+s = setFir(dev, 'rx', q.Coefficients, 'Factor', 1, 'GainDb', q.GainDb, 'Enable', true);
+
+% Or load an ADI .ftr file directly (supports 'rx', 'tx', or 'both'):
+sb = setFir(dev, 'both', 'examples/fir/identity16.ftr', 'Enable', true);
+setFirEnabled(dev, false, false);                 % atomic enable/disable for both directions
+dev.RxFirEnable = true;                           % per-direction toggle preserving the other side
+r = testReference(dev);                           % ADF4002 D5 visual self-test
+```
+
+## Hardware Fastlock frequency hopping
+
+On firmware with `OC_HOP_ENGINE_AXI` (`SDK_CMD_1.3`+), FPGA hardware controls sample-exact Fastlock hopping up to 20,000 hops/s (single direction) or 10,000 hops/s (FDD):
+
+```matlab
+dict = hopPrepare(dev, 'RxFrequencies', [2.40e9 2.42e9 2.44e9 2.46e9], ...
+                  'RxGains', 35, 'DwellUs', 500, 'GuardUs', 30, 'Loop', true);
+% Reuse calibrated 32-byte Fastlock records in subsequent sessions without re-calibrating VCOs:
+dict2 = hopPrepare(dev, 'RxFrequencies', [2.40e9 2.42e9 2.44e9 2.46e9], ...
+                   'RxGains', 35, 'RxRaw', dict.RxRaw, 'DwellUs', 500, 'GuardUs', 30);
+
+hopArm(dev);                                      % or hopArm(dev, 'StartTime', t)
+tm = hopSetTiming(dev, 800, 30);                  % glitch-free live timing hot-switch
+st = hopStop(dev);
+```
+
+## Multi-board sync and MCS
+
+Configure all boards identically and stop all streams before running group synchronization (`devs(1)` is master):
+
+```matlab
+res = omnicore.multiSync([dev1 dev2], 'Mode', 'chain', 'Mcs', true, 'StartTime', 0);
+% Single-board loopback test (no external SYNC cable):
+res1 = omnicore.multiSync(dev1, 'Mode', 'chain', 'Loopback', true, 'Mcs', false);
+% Low-level per-board routing and manual MCS:
+ss = syncStatus(dev1);
+setSync(dev1, 'RefOut', true, 'TrigOut', true, 'TrigWidth', 80);
+syncTrigger(dev1, 'now'); syncClear(dev1); mcsStep(dev1, 0);
+```
+
+## Timed multi-burst RX and stream statistics
+
+- Keep one `RxStream` open for multiple hardware-timed captures: `start(rx, 'Timed', true)`, then issue `command(rx, 'StartTime', t1, 'NumSamples', N)` and `read(rx, N)` repeatedly (`meta.EndOfBurst` indicates burst completion).
+- Tune USB framing on `receive`, `transmit`, `transmitRepeat`, `rxStream`, or `txStream` with `'TransferBytes'` (multiple of 16384 in 16384..1048576) and `'UsbQueueDepth'` (2..128).
+- Inspect full driver/FPGA counters via `stats(rx)` / `stats(tx)` (retains a snapshot even after `stop`).
+
+## Power, raw SDK commands, and bridge firmware
+
+```matlab
+p = powerStatus(dev);                             % USB Type-C HD3SS3220 3 A status
+reply = command(dev, 'system_info?');             % serialized raw SDK command
+fwOpen = firmwareInfo(dev);                       % cached CH32 bridge info
+delete(dev);                                      % bridge EP0 tools require device closed
+
+fw = omnicore.firmwareQuery();                    % live CH32 version & bootloader state
+img = omnicore.firmwareReadImage('bridge.ocfw');  % verify .ocfw header and CRC32
+% omnicore.firmwareUpdate('bridge.ocfw', 'Progress', true);
+% omnicore.firmwareEnterBootloader(); omnicore.firmwareStartApp();
+```
 
 ## Errors, interruption, and unloading
 

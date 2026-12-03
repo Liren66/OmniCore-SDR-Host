@@ -33,12 +33,23 @@ classdef Device < handle
     %   shared TRIG of several boards). See time, setTime, lastPPS.
     %
     %   Board settings: RxLOSource, TxLOSource ('internal' / 'external'), PpsEnable, RssiEnable,
-    %   RgbEnable, FanEnable, RxDCCorrection, RxIQCorrection (logical).
+    %   RgbEnable, FanEnable, RxDCCorrection, RxIQCorrection, RxFirEnable, TxFirEnable (logical).
     %
     %   Read only: Serial, TxAttenuation.
     %
-    %   Methods: configure, info, status, events, time, timeTicks, setTime, lastPPS, receive,
-    %   rxStream, transmit, transmitRepeat, stopTransmit, isTransmitting, txStream, delete.
+    %   Methods:
+    %     Configuration & diagnostics: configure, info, status, events, powerStatus, command,
+    %                                  firmwareInfo
+    %     Streaming & bursts:          receive, rxStream, transmit, transmitRepeat, stopTransmit,
+    %                                  isTransmitting, txStream
+    %     Time & PPS:                  time, timeTicks, setTime, lastPPS
+    %     AD9361 FIR & clock chain:    fir, setFir, setFirEnabled, clock, setClock, setSampleRate,
+    %                                  testReference
+    %     Hardware frequency hopping:  hopPrepare, hopArm, hopStop, hopStatus, hopTiming,
+    %                                  hopSetTiming
+    %     Multi-board sync & MCS:      syncStatus, setSync, syncTrigger, syncClear, mcsStep
+    %                                  (see also omnicore.multiSync)
+    %     Lifecycle:                   isOpen, delete
     %
     %   Receiving:
     %       [x, meta] = receive(DEV, N) captures N samples per enabled RX channel: an N x numel(
@@ -93,6 +104,8 @@ classdef Device < handle
         FanEnable
         RxDCCorrection
         RxIQCorrection
+        RxFirEnable
+        TxFirEnable
     end
 
     properties (Dependent, SetAccess = private)
@@ -184,6 +197,8 @@ classdef Device < handle
             %     'StartTime'       hardware time of the first sample, seconds (see time); default now
             %     'Timeout'         seconds to wait for each block, default 1
             %     'BufferBytes'     host ring buffer, default 64 MiB
+            %     'TransferBytes'   USB transfer block bytes (multiple of 16384, 16384..1048576)
+            %     'UsbQueueDepth'   in-flight USB transfers (2..128)
             %   Memory: N x channels x 8 bytes for single, 16 for double, 4 for int16, 2 for int8;
             %   1e8 samples on two channels in single take 1.6 GB.
             %
@@ -194,7 +209,8 @@ classdef Device < handle
             if ~(isnumeric(n) && isscalar(n))
                 error('omnicore:InvalidArgument', 'receive: N must be a numeric scalar');
             end
-            opts = nameValueStruct({'OutputDataType', 'StartTime', 'Timeout', 'BufferBytes'}, varargin, 'receive');
+            opts = nameValueStruct({'OutputDataType', 'StartTime', 'Timeout', 'BufferBytes', ...
+                                    'TransferBytes', 'UsbQueueDepth'}, varargin, 'receive');
             if nargout > 1
                 [x, meta] = omnicore_mex('receive', obj.requireId(), double(n), opts);
             else
@@ -215,14 +231,17 @@ classdef Device < handle
             %   warning omnicore:TxClipped; real X has Q = 0), int16 (12-bit samples left-aligned),
             %   or int8 (IQBits 8 only).
             %   transmit(DEV, X, Name, Value) with
-            %     'StartTime'    hardware time of the first sample, seconds (see time)
-            %     'Timeout'      seconds without progress before omnicore:TIMEOUT, default 1
-            %     'BufferBytes'  host ring buffer, default 64 MiB
+            %     'StartTime'      hardware time of the first sample, seconds (see time)
+            %     'Timeout'        seconds without progress before omnicore:TIMEOUT, default 1
+            %     'BufferBytes'    host ring buffer, default 64 MiB
+            %     'TransferBytes'  USB transfer block bytes (multiple of 16384, 16384..1048576)
+            %     'UsbQueueDepth'  in-flight USB transfers (2..128)
             %   S = transmit(...) returns the TX events of the burst: Underflow (device ran out of
             %   samples while sending), Starved (host queue ran empty inside the burst; harmless while
             %   a timed burst waits for its start), Late, BurstAck (counts), AckTime / AckTicks (end of the burst, hardware time), Errors, LastError and
             %   Dropped. Late and underflows also raise warnings omnicore:TxLate / omnicore:TxUnderflow.
-            opts = nameValueStruct({'StartTime', 'Timeout', 'BufferBytes'}, varargin, 'transmit');
+            opts = nameValueStruct({'StartTime', 'Timeout', 'BufferBytes', 'TransferBytes', 'UsbQueueDepth'}, ...
+                                   varargin, 'transmit');
             s = omnicore_mex('transmit', obj.requireId(), x, opts);
         end
 
@@ -230,8 +249,8 @@ classdef Device < handle
             %TRANSMITREPEAT Send X over and over in the background until stopTransmit.
             %   transmitRepeat(DEV, X) returns at once; X is copied, so it can be changed or cleared
             %   afterwards. Calling it again replaces the waveform. Types as for transmit.
-            %   transmitRepeat(DEV, X, 'BufferBytes', B) sets the host ring buffer.
-            opts = nameValueStruct({'BufferBytes'}, varargin, 'transmitRepeat');
+            %   transmitRepeat(DEV, X, 'BufferBytes', B) sets stream options.
+            opts = nameValueStruct({'BufferBytes', 'TransferBytes', 'UsbQueueDepth'}, varargin, 'transmitRepeat');
             obj.stopTransmit();
             sid = omnicore_mex('tx_create', obj.requireId(), opts);
             try
@@ -315,6 +334,279 @@ classdef Device < handle
             t = s.TimeTicks;
         end
 
+        % --- AD9361 FIR filter and clock chain ------------------------------------------------
+        function s = fir(obj, direction)
+            %FIR Read the AD9361 hardware FIR configuration for DIRECTION ('rx' or 'tx').
+            %   S = fir(DEV, 'rx') returns a struct with Direction, ChannelMask, Factor,
+            %   TapCount, GainDb, Enabled, Verified, Crc32 and Coefficients (1 x TapCount int16).
+            if nargin < 2
+                direction = 'rx';
+            end
+            s = omnicore_mex('fir_get', obj.requireId(), char(direction));
+        end
+
+        function s = setFir(obj, direction, tapsOrFile, varargin)
+            %SETFIR Load coefficients into the AD9361 hardware RX or TX FIR filter.
+            %   S = setFir(DEV, DIRECTION, TAPS, Name, Value) loads TAPS for DIRECTION ('rx' or
+            %   'tx'). TAPS may be:
+            %     - An int16 vector (or exact integers in -32768..32767), length 16..128 in
+            %       multiples of 16 (at most 64 for TX with Factor 1)
+            %     - A normalized double impulse response (quantized automatically via
+            %       omnicore.quantizeFir unless exact integers are supplied)
+            %     - The path to an ADI .ftr file (uses omnicore.readFtr); DIRECTION can then also
+            %       be 'both' when the file defines both TX and RX filters, returning a struct
+            %       with fields Rx and Tx.
+            %   Name-value options:
+            %     'Factor'            decimation/interpolation factor: 1 (default), 2 or 4
+            %     'GainDb'            RX: -12, -6, 0 (default), 6; TX: -6, 0 (default)
+            %     'ChannelMask'       3 (both channels, default)
+            %     'Enable'            logical; enable (or disable) this FIR after loading while
+            %                         preserving the other direction's enable state
+            %     'CoefficientsOnly'  when loading a .ftr file that contains clock/bandwidth
+            %                         fields (RTX/RRX/BWTX/BWRX), ignore them explicitly
+            if ~(ischar(direction) || (isstring(direction) && isscalar(direction)))
+                error('omnicore:InvalidArgument', 'setFir: DIRECTION must be ''rx'', ''tx'' or ''both''');
+            end
+            dir = lower(char(direction));
+            if ischar(tapsOrFile) || (isstring(tapsOrFile) && isscalar(tapsOrFile))
+                opts = nameValueStruct({'Enable', 'CoefficientsOnly'}, varargin, 'setFir');
+                co = isfield(opts, 'CoefficientsOnly') && opts.CoefficientsOnly;
+                ftr = omnicore.readFtr(char(tapsOrFile), 'CoefficientsOnly', co);
+                if strcmp(dir, 'both')
+                    if isempty(ftr.Tx) || isempty(ftr.Rx)
+                        error('omnicore:InvalidArgument', 'setFir(''both'', file): .ftr file must define both TX and RX');
+                    end
+                    rxReq = struct('Coefficients', ftr.Rx.Coefficients, 'Factor', ftr.Rx.Factor, ...
+                                   'GainDb', ftr.Rx.GainDb, 'ChannelMask', ftr.Rx.ChannelMask);
+                    txReq = struct('Coefficients', ftr.Tx.Coefficients, 'Factor', ftr.Tx.Factor, ...
+                                   'GainDb', ftr.Tx.GainDb, 'ChannelMask', ftr.Tx.ChannelMask);
+                    sRx = omnicore_mex('fir_set', obj.requireId(), 'rx', rxReq);
+                    sTx = omnicore_mex('fir_set', obj.requireId(), 'tx', txReq);
+                    if isfield(opts, 'Enable')
+                        en = logical(opts.Enable);
+                        omnicore_mex('fir_enable', obj.requireId(), double(en), double(en));
+                        sRx = obj.fir('rx');
+                        sTx = obj.fir('tx');
+                    end
+                    s = struct('Rx', sRx, 'Tx', sTx);
+                    return
+                elseif strcmp(dir, 'rx') || strcmp(dir, 'tx')
+                    entry = ftr.Rx;
+                    if strcmp(dir, 'tx'), entry = ftr.Tx; end
+                    if isempty(entry)
+                        error('omnicore:InvalidArgument', 'setFir: .ftr file does not define a %s filter', upper(dir));
+                    end
+                    req = struct('Coefficients', entry.Coefficients, 'Factor', entry.Factor, ...
+                                 'GainDb', entry.GainDb, 'ChannelMask', entry.ChannelMask);
+                    if isfield(opts, 'Enable'), req.Enable = opts.Enable; end
+                    s = omnicore_mex('fir_set', obj.requireId(), dir, req);
+                    return
+                else
+                    error('omnicore:InvalidArgument', 'setFir: DIRECTION must be ''rx'', ''tx'' or ''both''');
+                end
+            end
+
+            if ~(strcmp(dir, 'rx') || strcmp(dir, 'tx'))
+                error('omnicore:InvalidArgument', 'setFir: DIRECTION must be ''rx'' or ''tx'' for coefficient vectors');
+            end
+            if ~isnumeric(tapsOrFile) || isempty(tapsOrFile)
+                error('omnicore:InvalidArgument', 'setFir: TAPS must be a numeric vector or .ftr file path');
+            end
+            opts = nameValueStruct({'Factor', 'GainDb', 'ChannelMask', 'Enable'}, varargin, 'setFir');
+            factor = 1;
+            if isfield(opts, 'Factor'), factor = opts.Factor; end
+
+            isExactInt = isa(tapsOrFile, 'int16') || ...
+                (isreal(tapsOrFile) && all(isfinite(tapsOrFile(:))) && all(tapsOrFile(:) == fix(tapsOrFile(:))) && ...
+                 any(abs(tapsOrFile(:)) > 1));
+            if isExactInt
+                taps = double(tapsOrFile(:).');
+                if any(taps < -32768 | taps > 32767)
+                    error('omnicore:InvalidArgument', 'setFir: integer taps must lie in -32768..32767');
+                end
+                opts.Coefficients = int16(taps);
+            else
+                qArgs = {'Direction', dir, 'Factor', factor};
+                if isfield(opts, 'GainDb'), qArgs = [qArgs, {'GainDb', opts.GainDb}]; end
+                q = omnicore.quantizeFir(tapsOrFile, qArgs{:});
+                opts.Coefficients = q.Coefficients;
+                if ~isfield(opts, 'GainDb'), opts.GainDb = q.GainDb; end
+            end
+            s = omnicore_mex('fir_set', obj.requireId(), dir, opts);
+        end
+
+        function setFirEnabled(obj, rxEnable, txEnable)
+            %SETFIRENABLED Enable or disable both AD9361 FIR filters in one transaction.
+            %   setFirEnabled(DEV, RXENABLE, TXENABLE) is needed for FIR decimation/interpolation
+            %   combinations that the AD9361 clock chain only admits when RX and TX change together.
+            omnicore_mex('fir_enable', obj.requireId(), double(logical(rxEnable)), double(logical(txEnable)));
+        end
+
+        function s = clock(obj)
+            %CLOCK Read the AD9361 reference and 6-stage RX/TX clock chain (Hz).
+            %   S = clock(DEV) returns ReferenceHz, Rx [BBPLL ADC R2 R1 RF SampleRate], Tx
+            %   [BBPLL DAC T2 T1 TF SampleRate], RxStageNames and TxStageNames.
+            s = omnicore_mex('clock_get', obj.requireId());
+        end
+
+        function s = setClock(obj, rxChain, txChain)
+            %SETCLOCK Explicitly program the 6-stage AD9361 RX and TX clock chains (Hz).
+            %   S = setClock(DEV, RXCHAIN, TXCHAIN) programs [BBPLL ADC R2 R1 RF SampleRate] and
+            %   [BBPLL DAC T2 T1 TF SampleRate]. Returns the verified readback clock struct.
+            if ~(isnumeric(rxChain) && isnumeric(txChain))
+                error('omnicore:InvalidArgument', 'setClock: RXCHAIN and TXCHAIN must be 6-element numeric vectors');
+            end
+            s = omnicore_mex('clock_set', obj.requireId(), double(rxChain(:).'), double(txChain(:).'));
+        end
+
+        function s = setSampleRate(obj, sampleRateHz)
+            %SETSAMPLERATE Set the shared sample rate and return the verified 6-stage clock chain.
+            %   S = setSampleRate(DEV, RATEHZ) applies the nearest achievable rate and returns the
+            %   full clock() readback struct.
+            if ~(isnumeric(sampleRateHz) && isscalar(sampleRateHz))
+                error('omnicore:InvalidArgument', 'setSampleRate: RATEHZ must be a numeric scalar');
+            end
+            s = omnicore_mex('set_sample_rate', obj.requireId(), double(sampleRateHz));
+        end
+
+        function r = testReference(obj)
+            %TESTREFERENCE Self-test the ADF4002 10 MHz external reference PLL (flashes LED D5).
+            %   R = testReference(DEV) returns GpioVerified, ChipVerified and
+            %   VisualConfirmationRequired.
+            r = omnicore_mex('test_reference', obj.requireId());
+        end
+
+        % --- Hardware Fastlock frequency hopping (OC_HOP_ENGINE_AXI) --------------------------
+        function dict = hopPrepare(obj, varargin)
+            %HOPPREPARE Upload and calibrate a hardware Fastlock frequency-hopping table.
+            %   DICT = hopPrepare(DEV, PLAN) or DICT = hopPrepare(DEV, Name, Value, ...) accepts:
+            %     'RxFrequencies'  vector of RX RF frequencies in Hz (70e6..6e9)
+            %     'RxGains'        scalar or vector of RX manual gains in dB (-3..76 integer)
+            %     'RxRaw'          optional N x 32 uint8 pre-calibrated Fastlock cache
+            %     'TxFrequencies'  vector of TX RF frequencies in Hz (70e6..6e9)
+            %     'TxAttenuations' scalar or vector of TX attenuations in dB (0..89.75, 0.25 step)
+            %     'TxGains'        alternative to TxAttenuations (89.75 - attenuation)
+            %     'TxRaw'          optional M x 32 uint8 pre-calibrated Fastlock cache
+            %     'Steps'          optional struct array with RxIndex, TxIndex (1-based or 0 skip),
+            %                      and optional DwellTicks, Flags
+            %     'DwellUs'        dwell per hop in us (50..100000 single-dir, 100..100000 FDD)
+            %     'GuardUs'        PLL settle guard time in us (0 = 20 us default, max 1000 us)
+            %     'DwellTicks' / 'GuardTicks'  explicit sample-tick timing
+            %     'Loop'           repeat step table cyclically (default true)
+            %     'TrimGhz'        per-channel MGC/IQ/atten trim (default true)
+            %     'BlankTx'        blank DAC during guard_ticks (default true)
+            %     'LockMon'        monitor RFPLL lock signals (default true)
+            %     'RxEnable' / 'TxEnable'  direction enables (default matched to frequency lists)
+            %     'SpiDiv'         PL SPI clock divider (default 4 -> 25 MHz)
+            %   Returns DICT with calibrated RxRaw / TxRaw matrices for fast reuse.
+            plan = omnicore.Device.buildHopStruct(varargin, true);
+            dict = omnicore_mex('hop_prepare', obj.requireId(), plan);
+        end
+
+        function hopArm(obj, varargin)
+            %HOPARM Arm the FPGA hardware frequency-hopping engine.
+            %   hopArm(DEV) starts hopping immediately (OCH_HOP_ARM_NOW) with the prepared plan.
+            %   hopArm(DEV, 'StartTime', T, ...) schedules hopping at hardware time T (seconds).
+            %   Optional overrides: 'StartTicks', 'Now', 'DwellUs', 'GuardUs', 'DwellTicks',
+            %   'GuardTicks', 'SpiDiv', 'Loop', 'TrimGhz', 'BlankTx', 'LockMon', 'RxEnable', 'TxEnable'.
+            opts = omnicore.Device.buildHopStruct(varargin, false);
+            omnicore_mex('hop_arm', obj.requireId(), opts);
+        end
+
+        function s = hopStop(obj)
+            %HOPSTOP Stop hardware frequency hopping and restore pre-hop RF state.
+            %   S = hopStop(DEV) returns final hop counters and lock statistics.
+            s = omnicore_mex('hop_stop', obj.requireId());
+        end
+
+        function s = hopStatus(obj)
+            %HOPSTATUS Query hardware frequency-hopping engine status, lock monitors and counters.
+            s = omnicore_mex('hop_status', obj.requireId());
+        end
+
+        function t = hopTiming(obj)
+            %HOPTIMING Query active/configured hardware hop timing in ticks, microseconds and hops/s.
+            t = omnicore_mex('hop_get_timing', obj.requireId());
+        end
+
+        function t = hopSetTiming(obj, dwellUs, guardUs)
+            %HOPSETTIMING Update dwell and guard timing, taking effect atomically while hopping.
+            %   T = hopSetTiming(DEV, DWELLUS) uses the default guard time (20 us).
+            %   T = hopSetTiming(DEV, DWELLUS, GUARDUS) sets both on the next hop boundary.
+            if nargin < 3 || isempty(guardUs)
+                guardUs = 0;
+            end
+            if ~(isnumeric(dwellUs) && isscalar(dwellUs) && isnumeric(guardUs) && isscalar(guardUs))
+                error('omnicore:InvalidArgument', 'hopSetTiming: DWELLUS and GUARDUS must be numeric scalars');
+            end
+            t = omnicore_mex('hop_set_timing', obj.requireId(), double(dwellUs), double(guardUs));
+        end
+
+        % --- Multi-board synchronization and AD9361 MCS ---------------------------------------
+        function s = syncStatus(obj)
+            %SYNCSTATUS Query OC_SYNC_AXI status, 40 MHz clock presence, TRIG and MCS state.
+            s = omnicore_mex('sync_status', obj.requireId());
+        end
+
+        function s = setSync(obj, varargin)
+            %SETSYNC Configure per-board REF_OUT / TRIG outputs and loopback.
+            %   S = setSync(DEV, Name, Value, ...) accepts 'RefOut', 'TrigOut', 'TrigFalling',
+            %   'TrigWidth', 'TrigPeriod' and 'Loopback'. Unspecified fields keep current values.
+            opts = nameValueStruct({'RefOut', 'TrigOut', 'TrigFalling', 'TrigWidth', 'TrigPeriod', 'Loopback'}, ...
+                                   varargin, 'setSync');
+            s = omnicore_mex('sync_set', obj.requireId(), opts);
+        end
+
+        function syncTrigger(obj, mode)
+            %SYNCTRIGGER Issue a TRIG pulse: MODE is 'now' (default), 'at_pps' or 'disarm'.
+            if nargin < 2
+                mode = 'now';
+            end
+            omnicore_mex('sync_trigger', obj.requireId(), char(mode));
+        end
+
+        function syncClear(obj)
+            %SYNCCLEAR Clear latched FPGA AD9361_SYNC and TRIG edge counters.
+            omnicore_mex('sync_clear', obj.requireId());
+        end
+
+        function mcsStep(obj, step)
+            %MCSSTEP Execute one manual AD9361 Multi-Chip Sync (MCS) step 0..5 (streams stopped).
+            if ~(isnumeric(step) && isscalar(step))
+                error('omnicore:InvalidArgument', 'mcsStep: STEP must be an integer in 0..5');
+            end
+            omnicore_mex('mcs_step', obj.requireId(), double(step));
+        end
+
+        % --- Power, raw SDK commands and bridge firmware info ---------------------------------
+        function s = powerStatus(obj, varargin)
+            %POWERSTATUS Read USB Type-C CC source advertisement (HD3SS3220) / 3 A capability.
+            %   S = powerStatus(DEV) queries live (timeout 0.2 s).
+            %   S = powerStatus(DEV, 'Timeout', T) sets timeout in 0..2 seconds (0 = cached).
+            opts = nameValueStruct({'Timeout'}, varargin, 'powerStatus');
+            t = 0.2;
+            if isfield(opts, 'Timeout'), t = opts.Timeout; end
+            s = omnicore_mex('power_status', obj.requireId(), t);
+        end
+
+        function reply = command(obj, cmd, varargin)
+            %COMMAND Send a raw SDK text query or command over the serialized control link.
+            %   REPLY = command(DEV, CMD) or command(DEV, CMD, 'Timeout', 5).
+            %   Mutating commands require streams to be stopped; call configure() afterwards.
+            if ~(ischar(cmd) || (isstring(cmd) && isscalar(cmd)))
+                error('omnicore:InvalidArgument', 'command: CMD must be text');
+            end
+            opts = nameValueStruct({'Timeout'}, varargin, 'command');
+            t = 5;
+            if isfield(opts, 'Timeout'), t = opts.Timeout; end
+            reply = omnicore_mex('command', obj.requireId(), char(cmd), t);
+        end
+
+        function fw = firmwareInfo(obj)
+            %FIRMWAREINFO Read the CH32 USB bridge firmware info cached when the device opened.
+            fw = omnicore_mex('firmware_info', obj.requireId());
+        end
+
         function tf = isOpen(obj)
             %ISOPEN True until the object is deleted.
             tf = isvalid(obj) && obj.Id ~= 0;
@@ -378,6 +670,8 @@ classdef Device < handle
         function v = get.FanEnable(obj),      v = obj.getSetting('FanEnable');      end
         function v = get.RxDCCorrection(obj), v = obj.getSetting('RxDCCorrection'); end
         function v = get.RxIQCorrection(obj), v = obj.getSetting('RxIQCorrection'); end
+        function v = get.RxFirEnable(obj),    v = obj.getSetting('RxFirEnable');    end
+        function v = get.TxFirEnable(obj),    v = obj.getSetting('TxFirEnable');    end
 
         function set.ClockSource(obj, v),    obj.setSetting('ClockSource', v);    end
         function set.TimeSource(obj, v),     obj.setSetting('TimeSource', v);     end
@@ -389,6 +683,14 @@ classdef Device < handle
         function set.FanEnable(obj, v),      obj.setSetting('FanEnable', v);      end
         function set.RxDCCorrection(obj, v), obj.setSetting('RxDCCorrection', v); end
         function set.RxIQCorrection(obj, v), obj.setSetting('RxIQCorrection', v); end
+        function set.RxFirEnable(obj, v),    obj.setSetting('RxFirEnable', v);    end
+        function set.TxFirEnable(obj, v),    obj.setSetting('TxFirEnable', v);    end
+    end
+
+    methods (Hidden)
+        function id = handleId(obj)
+            id = obj.requireId();
+        end
     end
 
     methods (Access = {?omnicore.RxStream, ?omnicore.TxStream})
@@ -397,6 +699,72 @@ classdef Device < handle
                 error('omnicore:InvalidHandle', 'The OmniCore device was closed; create a new omnicore.Device');
             end
             id = obj.Id;
+        end
+    end
+
+    methods (Static, Access = private)
+        function plan = buildHopStruct(args, isPrepare)
+            %BUILDHOPSTRUCT Convert struct or Name-Value hop options while preserving uint8/uint64.
+            if numel(args) == 1 && isstruct(args{1})
+                in = args{1};
+                if ~isscalar(in)
+                    error('omnicore:InvalidArgument', 'hop options must be a scalar struct');
+                end
+                plan = struct();
+                fn = fieldnames(in);
+                for k = 1:numel(fn)
+                    plan.(fn{k}) = omnicore.Device.normalizeHopVal(fn{k}, in.(fn{k}));
+                end
+                return
+            end
+            if isPrepare
+                allowed = {'RxFrequencies', 'RxGains', 'RxRaw', 'TxFrequencies', 'TxAttenuations', 'TxGains', ...
+                           'TxRaw', 'Steps', 'DwellUs', 'GuardUs', 'DwellTicks', 'GuardTicks', 'Loop', 'TrimGhz', ...
+                           'BlankTx', 'LockMon', 'RxEnable', 'TxEnable', 'SpiDiv'};
+                ctx = 'hopPrepare';
+            else
+                allowed = {'StartTime', 'StartTicks', 'Now', 'DwellUs', 'GuardUs', 'DwellTicks', 'GuardTicks', ...
+                           'SpiDiv', 'Loop', 'TrimGhz', 'BlankTx', 'LockMon', 'RxEnable', 'TxEnable'};
+                ctx = 'hopArm';
+            end
+            if mod(numel(args), 2) ~= 0
+                error('omnicore:InvalidArgument', '%s: expected name-value pairs or a plan struct', ctx);
+            end
+            plan = struct();
+            for k = 1:2:numel(args)
+                nm = args{k};
+                if ~(ischar(nm) || (isstring(nm) && isscalar(nm)))
+                    error('omnicore:InvalidArgument', '%s: parameter names must be text', ctx);
+                end
+                m = allowed(strcmpi(allowed, char(nm)));
+                if isempty(m)
+                    error('omnicore:InvalidArgument', '%s: unknown parameter ''%s''', ctx, char(nm));
+                end
+                plan.(m{1}) = omnicore.Device.normalizeHopVal(m{1}, args{k + 1});
+            end
+        end
+
+        function v = normalizeHopVal(name, v)
+            if strcmp(name, 'RxRaw') || strcmp(name, 'TxRaw')
+                if isa(v, 'uint8'), return; end
+                error('omnicore:InvalidArgument', '%s must be an N x 32 uint8 matrix', name);
+            elseif strcmp(name, 'StartTicks')
+                if isa(v, 'uint64'), return; end
+                v = double(v);
+            elseif strcmp(name, 'Steps') && isstruct(v)
+                for i = 1:numel(v)
+                    sf = fieldnames(v(i));
+                    for j = 1:numel(sf)
+                        if islogical(v(i).(sf{j})) || (isnumeric(v(i).(sf{j})) && ~isa(v(i).(sf{j}), 'double'))
+                            v(i).(sf{j}) = double(v(i).(sf{j}));
+                        end
+                    end
+                end
+            elseif isstring(v)
+                v = char(v);
+            elseif islogical(v) || (isnumeric(v) && ~isa(v, 'double'))
+                v = double(v);
+            end
         end
     end
 

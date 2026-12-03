@@ -47,6 +47,21 @@ sdr_scope('Simulate', true)                        % 单音 + 周期性线性调
 <tr><td><code>simulink_duplex_example.m</code></td><td>用脚本搭建并运行 Simulink 全双工模型</td></tr>
 </table>
 
+<h2>Communications 与 LTE Toolbox 示例（对标 Xilinx Zynq-Based Radio 与硬件特性）</h2>
+<p>以下 9 个示例需要 <b>Communications Toolbox</b>（<code>lte_image_transceiver.m</code> 另需 <b>LTE Toolbox</b>，仿真 FIR 另用 DSP System Toolbox），同样全部支持 <code>'Simulate', true</code> 离线运行：</p>
+<table>
+<tr><th>文件</th><th>内容</th></tr>
+<tr><td><code>qpsk_transceiver.m</code></td><td>QPSK 端到端收发器：Barker-13 帧同步、根升余弦滤波、粗/细频偏与符号定时恢复、四相模糊消除、CRC-16 与 BER/EVM 统计</td></tr>
+<tr><td><code>freq_offset_calibration.m</code></td><td>发连续复单音、估计收发载波频偏（Hz 与 ppm）、信噪比、时钟链与 10 MHz 参考锁定状态</td></tr>
+<tr><td><code>ofdm_transceiver.m</code></td><td>导频辅助 CP-OFDM（QPSK / 16-QAM）：<code>comm.OFDMModulator</code>/<code>Demodulator</code>、Schmidl-Cox 频偏估计、LS 信道均衡与导频相位跟踪</td></tr>
+<tr><td><code>adsb_receiver.m</code></td><td>1090 MHz Mode-S 扩展电文（DF17）PPM 解码（12 MSPS）：CRC-24 校验、ICAO 24 位地址、航班号与高度解析</td></tr>
+<tr><td><code>fir_filter_demo.m</code></td><td>设计线性相位 FIR 滤波器、读取 ADI <code>.ftr</code>、<code>omnicore.quantizeFir</code> 量化加载进 AD9361 硬件 FIR，实测对比开/关带外抑制与 6 级时钟链</td></tr>
+<tr><td><code>hop_wideband_sweep.m</code></td><td>FPGA Fastlock 宽带高速扫频：<code>hopPrepare</code>（含 <code>RxRaw</code> 缓存秒复载）、按时间戳对齐拼接频谱、运行中 <code>hopSetTiming</code> 无缝热切驻留时间</td></tr>
+<tr><td><code>two_channel_doa.m</code></td><td>2 通道相干接收校准与到达角（Bartlett 与 MUSIC）空间谱估计（可扩展搭配 <code>omnicore.multiSync</code> 多板相干）</td></tr>
+<tr><td><code>fhss_transceiver.m</code></td><td>跳频扩频（FHSS）全双工通信收发：TX/RX 同步 Fastlock 跳频、Zadoff-Chu 逐跳相位跟踪、跨跳交织、Viterbi FEC 抗窄带干扰与 CRC-16</td></tr>
+<tr><td><code>lte_image_transceiver.m</code></td><td>3GPP LTE 下行图像收发（<code>lteRMCDLTool</code>、频偏校正、小区搜索、OFDM 解调、信道估计、PBCH/MIB、PDSCH 与 DL-SCH Turbo 译码、PSNR/EVM/BER），需 <b>LTE Toolbox</b></td></tr>
+</table>
+
 <h2>示例的结构</h2>
 <p>应用示例共用 <code>examples/private</code> 中的几个小函数。私有函数只能被 <code>examples</code> 里的文件调用；要在自己的程序里使用，把它们复制到你的文件夹：</p>
 <table>

@@ -27,7 +27,7 @@
    / / / / __ `__ \/ __ \/ / /   / __ \/ ___/ _ \   \__ \/ / / / /_/ /
   / /_/ / / / / / / / / / / /___/ /_/ / /  /  __/  ___/ / /_/ / _, _/
   \____/_/ /_/ /_/_/ /_/_/\____/\____/_/   \___/  /____/_____/_/ |_|
-  OmniCore Host 0.9.1  |  OmniCoreSDR control and IQ streaming  |  ABI 1
+  OmniCore Host 1.0.1  |  OmniCoreSDR control and IQ streaming  |  ABI 1
 
 ━━ DEVICE ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
@@ -276,3 +276,19 @@ och rssi --count 10 --json
 ## RGB 与风扇温控
 
 `rgb.enabled` / `rgb.status`、`fan.enabled` / `fan.status` 和 `core.temperature` 控制和查询 RGB 状态灯、风扇温控与 Zynq 核心温度，不停止 IQ 流。默认值、状态颜色、温控策略与固件要求见 [板级控制](board-control.md)。
+
+## UHSIF IDELAYE2 自动训练
+
+`och uhsif-train` 在运行时校准 CH32H417 → FPGA UHSIF 高速并口的 FPGA `IDELAYE2` 采样抽头（不写 Flash、不发射射频），并用硬件 PRBS-32 校验 FPGA → CH32H417 RX 链路。需要固件能力 `uhsif_train=1`（`CH32H417_IP` 1.3 `0x01030002`）。
+
+```powershell
+och uhsif-train --status         # 查询全部 38 路当前 tap 配置
+och uhsif-train                  # 全局扫描 0..31；全通时保持默认 24，并做 RX PRBS-32 校验
+och uhsif-train --per-bit        # 逐位（DATA[0..31]）窗口扫描与校准
+och uhsif-train --center         # 即使 0..31 全通也强制改为几何中心 (min + max) / 2
+och uhsif-train --dry-run --json # 只测眼图掩码、不改 FPGA 寄存器
+och uhsif-train --set-tap 16     # 运行时手动设置全局 tap（0..31）
+och uhsif-train --reset          # 恢复全部 38 路为上电默认值 24
+```
+
+其他可选参数：`--blocks N`、`--verify-blocks N`、`--rx-blocks N` 以及 `--no-rx-check`（跳过 RX PRBS-32 校验）。

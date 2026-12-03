@@ -1,6 +1,6 @@
 # OmniCoreSDR for MATLAB
 
-Use OmniCoreSDR directly from MATLAB R2018a and later: capture, transmit, timed RX/TX, full duplex, System objects, and Simulink. No toolboxes are required. See `docs/matlab.md` in the OmniCore Host documentation for the full guide.
+Use OmniCoreSDR directly from MATLAB R2018a and later: capture, transmit, timed RX/TX, full duplex, AD9361 hardware FIR & clock chains, FPGA Fastlock frequency hopping, multi-board sync/MCS, System objects, Simulink, and CH32 bridge firmware utilities. The core API requires no toolboxes. See `docs/matlab.md` in the OmniCore Host documentation for the full guide.
 
 ## Installation (release package)
 
@@ -27,25 +27,21 @@ delete(dev)
 
 ## Help documentation
 
-`doc/` contains reference pages in MATLAB help format: syntax, description, examples, and arguments for every class, function, and method, plus topics on sample formats, full duplex, hardware time, Simulink, and error codes.
+`doc/` contains English and Chinese reference pages (`doc/zh-CN/`) in MATLAB help format: syntax, description, examples, and arguments for every class, function, and method, plus topics on FIR/clocks, Fastlock hopping, multi-board sync/MCS, power/firmware utilities, sample formats, full duplex, hardware time, Simulink, and error codes.
 
 ```matlab
 omnicore.doc                  % start page
-omnicore.doc('receive')       % a specific function or topic
+omnicore.doc('fir')           % FIR & clocks topic
+omnicore.doc('hopping')       % FPGA Fastlock hopping
 ```
 
 When the folder is on the path, the pages also appear under "Supplemental Software" on the Help browser start page.
 
 ## Examples
 
-Application examples in `examples/` (see `help fm_radio` and so on; `'Simulate', true` runs them without a device):
-
-- `fm_radio`: FM broadcast radio with live playback and a spectrum display.
-- `fm_loopback`: FM transmit-and-receive loopback measuring end-to-end latency and audio SNR.
-- `video_link`: JPEG video frames sent over QPSK bursts, showing the constellation, EVM, and frequency offset.
-- `sdr_scope`: simple triggered oscilloscope and spectrum analyzer.
-
-Basic examples: `rx_spectrum.m`, `tx_tone_repeat.m`, `duplex_system_objects.m`, `timed_burst_loopback.m`, `simulink_duplex_example.m`.
+- **Base MATLAB application examples** (`'Simulate', true` runs offline): `fm_radio.m`, `fm_loopback.m`, `video_link.m`, `sdr_scope.m`
+- **Base MATLAB basic examples**: `rx_spectrum.m`, `tx_tone_repeat.m`, `duplex_system_objects.m`, `timed_burst_loopback.m`, `simulink_duplex_example.m`
+- **Communications & LTE Toolbox examples** (Zynq-Based Radio style & hardware features, `'Simulate', true` supported): `qpsk_transceiver.m`, `freq_offset_calibration.m`, `ofdm_transceiver.m`, `adsb_receiver.m`, `fir_filter_demo.m`, `hop_wideband_sweep.m`, `two_channel_doa.m`, `fhss_transceiver.m`, `lte_image_transceiver.m` (LTE Toolbox)
 
 ## Building from source
 

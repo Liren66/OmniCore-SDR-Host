@@ -14,12 +14,14 @@
 <h3>Name-value arguments</h3>
 <dl class="args">
 <dt>'BufferBytes' <span class="type">bytes, default 64 MiB</span></dt><dd>Host ring buffer.</dd>
+<dt>'TransferBytes' <span class="type">bytes, default 196608</span></dt><dd>USB transfer block size (multiple of 16384 in 16384..1048576).</dd>
+<dt>'UsbQueueDepth' <span class="type">count, default 32</span></dt><dd>Number of in-flight USB transfers (2..128).</dd>
 <dt>'Timeout' <span class="type">seconds, default 1</span></dt><dd>Maximum wait when <code>write</code> makes no progress; can be changed later through <code>tx.Timeout</code>.</dd>
 </dl>
 
 <h2>Properties</h2>
 <table>
-<tr><td><code>Device</code>, <code>BufferBytes</code></td><td>Read-only</td></tr>
+<tr><td><code>Device</code>, <code>BufferBytes</code>, <code>TransferBytes</code>, <code>UsbQueueDepth</code></td><td>Read-only</td></tr>
 <tr><td><code>Timeout</code></td><td>Seconds, can be changed</td></tr>
 <tr><td><code>IsActive</code></td><td>True from the first <code>write</code> until <code>stop</code></td></tr>
 </table>
@@ -29,6 +31,7 @@
 <div class="desc"><div class="syntax">write(tx, x, 'StartTime', t)</div><p><code>x</code> starts a new burst at hardware time <code>t</code> (seconds).</p></div>
 <div class="desc"><div class="syntax">write(tx, x, 'EndBurst', true)</div><p><code>x</code> ends the current burst (<code>x</code> may be empty). The next write starts a new burst.</p></div>
 <div class="desc"><div class="syntax">s = status(tx)</div><p>TX events since the last call, with the same fields as the return value of <code>transmit</code>: <code>Underflow</code>, <code>Starved</code>, <code>Late</code>, <code>BurstAck</code>, <code>AckTime</code>, <code>AckTicks</code>, <code>Errors</code>, <code>LastError</code>, <code>Dropped</code>.</p></div>
+<div class="desc"><div class="syntax">s = stats(tx)</div><p>Full stream statistics (<code>Running</code>, <code>UsbBytes</code>, <code>Samples</code>, <code>HostQueueBytes</code>, <code>HostQueuePeakBytes</code>, <code>UsbQueuePending</code>, <code>DeviceUnderflows</code>, <code>TxStarvationEvents</code>, <code>TxPaddingSamples</code>, <code>ElapsedSeconds</code>), retaining the final snapshot after <code>stop(tx)</code>.</p></div>
 <div class="desc"><div class="syntax">stop(tx)</div><p>Sends the queued samples (an unfinished burst is ended with zero padding) and stops; the next write starts again.</p></div>
 
 <h2>Examples</h2>

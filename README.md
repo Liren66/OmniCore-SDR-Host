@@ -33,6 +33,7 @@ OmniCore Host (OCH) is the host-side software for **OmniCoreSDR** (AD9361 + Zynq
 - **Clocking** — external 10 MHz reference, independent external RX/TX LO, PPS-disciplined 40 MHz oscillator. [Reference and LO](docs/reference-lo.md) · [PPS](docs/pps.md)
 - **Works with your tools** — `och` CLI, C ABI + C++ wrapper, SoapySDR (GNU Radio, SDR++, SDRangel, Python), MATLAB and Simulink.
 - **Bridge firmware updates over USB** with `och firmware update`. [Firmware Update](docs/firmware-update.md)
+- **UHSIF interface auto-training** — optional runtime `IDELAYE2` calibration (`och uhsif-train` / `och_uhsif_train`) and RX PRBS-32 hardware verification on the CH32H417 ↔ FPGA link. [API](docs/api.md#uhsif-idelaye2-training-and-rx-prbs-32-check) · [CLI](docs/cli.md#uhsif-idelaye2-training)
 
 ## Quick Start
 
@@ -43,7 +44,7 @@ Download a package from [Releases](https://github.com/Liren66/OmniCore-SDR-Host/
 <details>
 <summary><b>Windows 10/11 x64</b></summary>
 
-Run `OmniCoreHost-0.9.1-win64-setup.exe`. It installs to `C:\Program Files\OmniCore Host` and adds itself to PATH, with `och.exe`, the runtime libraries, headers, MinGW/MSVC import libraries, the CMake package config, examples, documentation, and a driver helper:
+Run `OmniCoreHost-1.0.1-win64-setup.exe`. It installs to `C:\Program Files\OmniCore Host` and adds itself to PATH, with `och.exe`, the runtime libraries, headers, MinGW/MSVC import libraries, the CMake package config, examples, documentation, and a driver helper:
 
 ```powershell
 och-driver check      # check only, does not modify the system
@@ -58,10 +59,10 @@ See [Windows Installation](packaging/windows/INSTALL_WINDOWS.txt) for driver det
 <summary><b>Linux x86_64</b></summary>
 
 ```bash
-tar -xzf OmniCoreHost-0.9.1-linux-x86_64.tar.gz
-sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-linux /opt/omnicore/0.9.1
-sudo ln -sfn /opt/omnicore/0.9.1/bin/och /usr/local/bin/och
-sudo install -m 0644 /opt/omnicore/0.9.1/share/omnicore/60-omnicore.rules /etc/udev/rules.d/
+tar -xzf OmniCoreHost-1.0.1-linux-x86_64.tar.gz
+sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-linux /opt/omnicore/1.0.1
+sudo ln -sfn /opt/omnicore/1.0.1/bin/och /usr/local/bin/och
+sudo install -m 0644 /opt/omnicore/1.0.1/share/omnicore/60-omnicore.rules /etc/udev/rules.d/
 sudo udevadm control --reload-rules
 ```
 
@@ -75,10 +76,10 @@ Needs the system `libusb-1.0-0`. See [Installing on Linux and macOS](docs/instal
 No driver or Homebrew needed (libusb is statically linked):
 
 ```bash
-tar -xzf OmniCoreHost-0.9.1-macos-universal.tar.gz
+tar -xzf OmniCoreHost-1.0.1-macos-universal.tar.gz
 xattr -dr com.apple.quarantine OmniCoreHost-macos   # Gatekeeper quarantines browser downloads
-sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-macos /opt/omnicore/0.9.1
-sudo ln -sfn /opt/omnicore/0.9.1/bin/och /usr/local/bin/och
+sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-macos /opt/omnicore/1.0.1
+sudo ln -sfn /opt/omnicore/1.0.1/bin/och /usr/local/bin/och
 ```
 
 </details>

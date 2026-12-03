@@ -47,6 +47,21 @@ sdr_scope('Simulate', true)                        % tone + periodic chirp</code
 <tr><td><code>simulink_duplex_example.m</code></td><td>Build and run a Simulink full-duplex model from a script</td></tr>
 </table>
 
+<h2>Communications &amp; LTE Toolbox Examples (Zynq-Based Radio style &amp; Hardware Features)</h2>
+<p>These 9 examples require <b>Communications Toolbox</b> (<code>lte_image_transceiver.m</code> additionally requires <b>LTE Toolbox</b>, and simulation FIR uses DSP System Toolbox). All of them also run offline with <code>'Simulate', true</code>.</p>
+<table>
+<tr><th>File</th><th>Contents</th></tr>
+<tr><td><code>qpsk_transceiver.m</code></td><td>End-to-end QPSK transmitter/receiver: Barker-13 framing, RRC filtering, coarse/fine carrier &amp; symbol sync, 4-way phase ambiguity resolution, CRC-16, BER/EVM</td></tr>
+<tr><td><code>freq_offset_calibration.m</code></td><td>Transmit a continuous complex tone, estimate Tx-to-Rx carrier frequency offset (Hz &amp; ppm), SNR, and oscillator/reference lock state</td></tr>
+<tr><td><code>ofdm_transceiver.m</code></td><td>Pilot-assisted CP-OFDM (QPSK / 16-QAM) using <code>comm.OFDMModulator</code>/<code>Demodulator</code>, Schmidl-Cox CFO estimation, LS equalization, and common pilot phase tracking</td></tr>
+<tr><td><code>adsb_receiver.m</code></td><td>1090 MHz Mode-S Extended Squitter (DF17) PPM decoder at 12 MSPS with CRC-24 verification, ICAO address, callsign, and altitude extraction</td></tr>
+<tr><td><code>fir_filter_demo.m</code></td><td>Design linear-phase FIR taps, parse ADI <code>.ftr</code> files, quantize with <code>omnicore.quantizeFir</code>, load into AD9361 hardware FIR, and compare passband/stopband PSD</td></tr>
+<tr><td><code>hop_wideband_sweep.m</code></td><td>FPGA Fastlock wideband sweep using <code>hopPrepare</code> (including <code>RxRaw</code> cache reuse), timestamp-aligned stitching, and live <code>hopSetTiming</code> hot-switching</td></tr>
+<tr><td><code>two_channel_doa.m</code></td><td>Coherent 2-channel RX calibration and Angle-of-Arrival (Bartlett &amp; MUSIC) spatial spectrum estimation (with multi-board extension via <code>omnicore.multiSync</code>)</td></tr>
+<tr><td><code>fhss_transceiver.m</code></td><td>Frequency-hopping spread spectrum (FHSS) FDD transceiver: synchronous TX/RX Fastlock hopping, Zadoff-Chu per-hop phase tracking, cross-hop interleaving, Viterbi FEC anti-jamming, and CRC-16</td></tr>
+<tr><td><code>lte_image_transceiver.m</code></td><td>3GPP LTE downlink image transmission &amp; reception (<code>lteRMCDLTool</code>, CFO/cell search, OFDM demod, channel estimate, PBCH/MIB, PDSCH &amp; DL-SCH Turbo decoding, PSNR/EVM/BER) — requires <b>LTE Toolbox</b></td></tr>
+</table>
+
 <h2>How the examples are structured</h2>
 <p>The application examples share a few small functions in <code>examples/private</code>. Private functions can only be called by files in <code>examples</code>; to use them in your own programs, copy them into your folder:</p>
 <table>

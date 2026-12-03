@@ -16,7 +16,7 @@ function build_omnicore_mex(prefix, varargin)
 %   Then: addpath(DIR); omnicore.findDevices()
 %
 %   Example:
-%       build_omnicore_mex('/opt/omnicore/0.9.1')
+%       build_omnicore_mex('/opt/omnicore/1.0.1')
 
 p = inputParser;
 p.addRequired('prefix', @(s) ischar(s) || isstring(s));
@@ -40,7 +40,7 @@ if ~isfolder(out)
     mkdir(out);
 end
 
-sources = fullfile(here, 'mex', {'omnicore_mex.cpp', 'Registry.cpp', 'DeviceSession.cpp', 'RxSession.cpp', 'TxSession.cpp', 'LibraryLoader.cpp'});
+sources = fullfile(here, 'mex', {'omnicore_mex.cpp', 'Registry.cpp', 'DeviceSession.cpp', 'DeviceAdvanced.cpp', 'RxSession.cpp', 'TxSession.cpp', 'LibraryLoader.cpp'});
 args = [{'-R2018a', '-outdir', out, ...
          ['-I' fullfile(prefix, 'include')], ['-I' fullfile(here, '..')], ['-I' fullfile(here, 'mex')]}, sources];
 

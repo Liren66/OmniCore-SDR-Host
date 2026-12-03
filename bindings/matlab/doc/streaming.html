@@ -56,6 +56,10 @@ stop(tx); stop(rx);</code></pre>
 <tr><td>Channels, <code>IQBits</code></td><td>Not allowed; stop all streams first (<code>omnicore:BUSY</code>)</td></tr>
 </table>
 
+<h2>Timed multi-burst RX and stream diagnostics</h2>
+<p>A single <code>RxStream</code> can stay open across multiple hardware-timed captures without stopping or resetting USB pipes: start it with <code>start(rx, 'Timed', true)</code> and schedule bursts with <code>command(rx, 'StartTime', t, 'NumSamples', n)</code> or <code>command(rx, 'Now', true, 'NumSamples', n)</code>. Each finished finite burst sets <code>meta.EndOfBurst = true</code>.</p>
+<p>Pass <code>'TransferBytes'</code> and <code>'UsbQueueDepth'</code> to <code>receive</code>, <code>transmit</code>, <code>transmitRepeat</code>, <code>rxStream</code>, or <code>txStream</code> to tune latency vs throughput, and call <code>stats(rx)</code> / <code>stats(tx)</code> for full USB byte counters, queue peaks, overflows, underflows, resyncs, and elapsed time (including a final snapshot after <code>stop</code>).</p>
+
 <h2>See also</h2>
 <p class="seealso"><a href="omnicore.RxStream.html">omnicore.RxStream</a><a href="omnicore.TxStream.html">omnicore.TxStream</a><a href="time_pps.html">Hardware Time and PPS</a><a href="examples.html">Examples</a></p>
 </body></html>

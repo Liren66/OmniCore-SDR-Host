@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AD9361 Hardware FIR and Clocks - OmniCoreSDR</title><link rel="stylesheet" href="omnicore.css"></head>
+<body>
+<div class="crumbs"><a href="index.html">OmniCoreSDR for MATLAB</a> › <a href="functions.html">Functions and Classes</a> › AD9361 FIR and Clocks</div>
+<h1>AD9361 Hardware FIR and Clocks <span class="kind">Device &amp; package functions</span></h1>
+<p class="purpose">Load programmable RX/TX AD9361 FIR taps, inspect/program the 6-stage clock chain, and self-test the 10 MHz reference PLL</p>
+
+<h2>Overview</h2>
+<p>Starting in OmniCore Host 0.9.x, the AD9361 hardware FIR filters are bypassed (disabled) by default after boot. You can query FIR state, upload <code>int16</code> coefficients or normalized MATLAB impulse responses, parse Analog Devices <code>.ftr</code> files, toggle RX/TX FIR enables individually or atomically together, inspect/program the 6-stage RX/TX clock chain, and run the ADF4002 10 MHz reference LED self-test directly from MATLAB.</p>
+<div class="warn">Hardware FIR filters are shared by both physical channels in each direction (RX1/RX2 share one RX FIR; TX1/TX2 share one TX FIR). RX and TX also share the AD9361 BBPLL and final sample rate.</div>
+
+<h2>FIR properties and methods</h2>
+<div class="desc"><div class="syntax">dev.RxFirEnable, dev.TxFirEnable</div><p>Logical properties enabling or disabling the hardware RX or TX FIR filter while preserving the other direction's enable state.</p></div>
+<div class="desc"><div class="syntax">s = fir(dev, direction)</div><p>Reads back the verified FIR snapshot for <code>'rx'</code> or <code>'tx'</code>: returns <code>Direction</code>, <code>ChannelMask</code>, <code>Factor</code> (1/2/4), <code>TapCount</code> (16–128), <code>GainDb</code>, <code>Enabled</code>, <code>Verified</code> (SPI readback ok), <code>Crc32</code>, and <code>Coefficients</code> (1 × <code>TapCount</code> <code>int16</code>).</p></div>
+<div class="desc"><div class="syntax">s = setFir(dev, direction, tapsOrFile, Name, Value)</div>
+<p>Uploads coefficients to the AD9361 hardware FIR:</p>
+<ul>
+<li><code>tapsOrFile</code>: an <code>int16</code> vector (length 16–128, multiple of 16; ≤ 64 for TX Factor 1), a normalized <code>double</code> impulse response (auto-quantized with <code>omnicore.quantizeFir</code>), or a <code>.ftr</code> file path (using <code>omnicore.readFtr</code>; supports <code>direction = 'both'</code>).</li>
+<li>Options: <code>'Factor'</code> (<code>1</code> | <code>2</code> | <code>4</code>), <code>'GainDb'</code> (RX: <code>-12,-6,0,6</code>; TX: <code>-6,0</code>), <code>'ChannelMask'</code> (<code>3</code>), <code>'Enable'</code> (logical), <code>'CoefficientsOnly'</code> (logical, ignore <code>RTX/RRX/BWTX/BWRX</code> lines in full ADI <code>.ftr</code> profiles).</li>
+</ul></div>
+<div class="desc"><div class="syntax">setFirEnabled(dev, rxEnable, txEnable)</div><p>Enables or disables both RX and TX FIR filters in a single transaction (required by the AD9361 clock chain when RX/TX factors must change together).</p></div>
+
+<h2>MATLAB FIR helpers</h2>
+<div class="desc"><div class="syntax">ftr = omnicore.readFtr(path, 'CoefficientsOnly', tf)</div><p>Pure-MATLAB parser for ADI <code>.ftr</code> text files (supports single- and two-column TX/RX files). Rejects files with <code>RTX</code>/<code>RRX</code>/<code>BWTX</code>/<code>BWRX</code> clock/bandwidth lines unless <code>'CoefficientsOnly', true</code> is passed.</p></div>
+<div class="desc"><div class="syntax">q = omnicore.quantizeFir(h, Name, Value)</div><p>Quantizes a real floating-point impulse response <code>h</code> into 16-tap-aligned <code>int16</code> coefficients with unity-gain scaling headroom. Options: <code>'Direction'</code> (<code>'rx'|'tx'</code>), <code>'Factor'</code> (<code>1|2|4</code>), <code>'GainDb'</code>, <code>'MaxTaps'</code>.</p></div>
+
+<h2>6-stage clock chain and reference self-test</h2>
+<div class="desc"><div class="syntax">c = clock(dev)</div><p>Returns <code>ReferenceHz</code> (40 MHz) and 6-element vectors <code>Rx</code> (<code>[BBPLL ADC R2 R1 RF SampleRate]</code>) and <code>Tx</code> (<code>[BBPLL DAC T2 T1 TF SampleRate]</code>) in Hz.</p></div>
+<div class="desc"><div class="syntax">c = setClock(dev, rxChain, txChain)</div><p>Explicitly programs the 6-stage RX and TX clock chains (Hz) and updates <code>dev.SampleRate</code> (emits <code>omnicore:TimeInvalidated</code> if sample rate changed while hardware time was valid).</p></div>
+<div class="desc"><div class="syntax">c = setSampleRate(dev, rateHz)</div><p>Sets the sample rate to <code>rateHz</code> (or the nearest achievable integer Hz) and returns the full <code>clock()</code> readback struct.</p></div>
+<div class="desc"><div class="syntax">r = testReference(dev)</div><p>Flashes D5 three times via the ADF4002 MUXOUT pin and restores the previous <code>ClockSource</code>; returns <code>GpioVerified</code>, <code>ChipVerified</code>, and <code>VisualConfirmationRequired</code>.</p></div>
+
+<h2>Example</h2>
+<pre><code>dev = omnicore.Device('SampleRate', 30.72e6);
+h = rcosdesign(0.25, 12, 4, 'sqrt');             % Communications Toolbox
+q = omnicore.quantizeFir(h, 'Direction', 'rx', 'Factor', 1);
+s = setFir(dev, 'rx', q.Coefficients, 'Factor', 1, 'GainDb', q.GainDb, 'Enable', true);
+c = clock(dev);
+setFirEnabled(dev, false, false);                % restore bypass</code></pre>
+
+<h2>See also</h2>
+<p class="seealso"><a href="omnicore.Device.html">omnicore.Device</a><a href="hopping.html">Hardware Frequency Hopping</a><a href="examples.html">Examples (fir_filter_demo)</a></p>
+</body></html>

@@ -43,6 +43,7 @@
 <tr><td><code>RxLOSource</code>, <code>TxLOSource</code></td><td><code>'internal'</code> | <code>'external'</code></td><td>本振来源。</td></tr>
 <tr><td><code>PpsEnable</code>, <code>RssiEnable</code>, <code>RgbEnable</code>, <code>FanEnable</code></td><td>逻辑值</td><td>PPS 输出、RSSI 上报、状态灯、风扇。</td></tr>
 <tr><td><code>RxDCCorrection</code>, <code>RxIQCorrection</code></td><td>逻辑值</td><td>AD9361 的 RX 直流和 IQ 失衡校正。</td></tr>
+<tr><td><code>RxFirEnable</code>, <code>TxFirEnable</code></td><td>逻辑值</td><td>独立开启/关闭 AD9361 硬件 RX 或 TX FIR 滤波器，同时保留另一方向开关状态。</td></tr>
 </table>
 
 <h3>只读属性</h3>
@@ -61,6 +62,10 @@
 <tr><td><a href="omnicore.Device.transmitRepeat.html"><code>transmitRepeat</code>, <code>stopTransmit</code>, <code>isTransmitting</code></a></td><td>后台循环发射</td></tr>
 <tr><td><a href="omnicore.TxStream.html"><code>txStream</code></a></td><td>创建 <code>omnicore.TxStream</code></td></tr>
 <tr><td><a href="omnicore.Device.time.html"><code>time</code>, <code>timeTicks</code>, <code>setTime</code>, <code>lastPPS</code></a></td><td>硬件时间</td></tr>
+<tr><td><a href="fir_clock.html"><code>fir</code>, <code>setFir</code>, <code>setFirEnabled</code>, <code>clock</code>, <code>setClock</code>, <code>setSampleRate</code>, <code>testReference</code></a></td><td>AD9361 硬件 FIR、6 级时钟链与参考自检</td></tr>
+<tr><td><a href="hopping.html"><code>hopPrepare</code>, <code>hopArm</code>, <code>hopStop</code>, <code>hopStatus</code>, <code>hopTiming</code>, <code>hopSetTiming</code></a></td><td>FPGA Fastlock 高速跳频（10k/20k hops/s）与热切速度</td></tr>
+<tr><td><a href="multi_sync.html"><code>syncStatus</code>, <code>setSync</code>, <code>syncTrigger</code>, <code>syncClear</code>, <code>mcsStep</code></a></td><td>单板同步路由、触发与手动 AD9361 MCS</td></tr>
+<tr><td><a href="firmware_power.html"><code>powerStatus</code>, <code>command</code>, <code>firmwareInfo</code></a></td><td>USB-C 供电状态、原始 SDK 命令、缓存桥接固件版本</td></tr>
 <tr><td><code>isOpen</code></td><td>对象删除前为 true</td></tr>
 <tr><td><code>delete</code></td><td>关闭（同一设备的最后一个对象删除时才真正关闭）</td></tr>
 </table>

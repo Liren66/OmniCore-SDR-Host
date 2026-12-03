@@ -68,17 +68,49 @@ namespace omnicore_mex {
 
         // Board switches and sources that are not part of och_config (Device.m dependent
         // properties): RxLOSource, TxLOSource, PpsEnable, RssiEnable, RgbEnable, FanEnable,
-        // RxDCCorrection, RxIQCorrection.
+        // RxDCCorrection, RxIQCorrection, RxFirEnable, TxFirEnable.
         mxArray *get(const std::string &name) const;
         void set(const std::string &name, const mxArray *value);
 
+        // AD9361 hardware FIR, clock chain and reference self-test (DeviceAdvanced.cpp).
+        mxArray *fir_get(och_direction dir) const;
+        mxArray *fir_set(och_direction dir, const mxArray *opts);
+        void fir_enable(bool rx_enabled, bool tx_enabled);
+        mxArray *clock_get() const;
+        mxArray *clock_set(const mxArray *rx_chain, const mxArray *tx_chain, Warnings &warnings);
+        mxArray *set_sample_rate(uint32_t rate_hz, Warnings &warnings);
+        mxArray *test_reference() const;
+
+        // Hardware Fastlock frequency hopping (DeviceAdvanced.cpp).
+        mxArray *hop_prepare(const mxArray *plan);
+        void hop_arm(const mxArray *opts);
+        mxArray *hop_stop();
+        mxArray *hop_status() const;
+        mxArray *hop_set_timing(double dwell_us, double guard_us);
+        mxArray *hop_get_timing() const;
+
+        // Multi-board synchronization and AD9361 MCS (DeviceAdvanced.cpp).
+        mxArray *sync_status() const;
+        mxArray *sync_set(const mxArray *opts);
+        void sync_trigger(const std::string &mode);
+        void sync_clear();
+        void mcs_step(uint32_t step);
+        static mxArray *multi_sync(const std::vector<DeviceSession *> &devices, const mxArray *opts);
+
+        // USB-C power status, raw SDK command, and CH32 bridge firmware info (DeviceAdvanced.cpp).
+        mxArray *power_status(double timeout_sec) const;
+        mxArray *raw_command(const std::string &cmd, double timeout_sec);
+        mxArray *firmware_info() const;
+
     private:
         void event_loop();
+        void refresh_config_locked(uint32_t old_rate, bool time_was_valid, Warnings &warnings);
 
         och_device *dev_ = nullptr;
         och_device_info info_{};
         och_config config_{};
         std::string serial_;
+        uint32_t hop_flags_ = 0; // last flags sent to och_hop_prepare, for hop_arm overrides
         mutable std::mutex mutex_; // dev_ calls that change state, and config_
         TxEvents tx_events_;
         std::mutex events_mutex_;

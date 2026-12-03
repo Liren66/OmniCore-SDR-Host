@@ -135,7 +135,9 @@ namespace omnicore_mex {
     };
 } // namespace omnicore_mex
 
-RxSession::RxSession(DeviceSession &device, const RxOptions &options) : device_(device), options_(options) {}
+RxSession::RxSession(DeviceSession &device, const RxOptions &options) : device_(device), options_(options) {
+    last_stats_.struct_size = sizeof(last_stats_);
+}
 
 RxSession::~RxSession() { close(nullptr); }
 
@@ -151,6 +153,8 @@ void RxSession::open(uint32_t start_flags, uint32_t num_samples, uint64_t start_
     och_default_stream_args(&a, OCH_RX);
     a.format = wire_format(options_.type);
     if (options_.buffer_bytes) a.host_buffer_bytes = options_.buffer_bytes;
+    if (options_.transfer_bytes) a.transfer_bytes = options_.transfer_bytes;
+    if (options_.usb_queue_depth) a.usb_queue_depth = options_.usb_queue_depth;
     a.start_flags = start_flags;
     a.num_samples = num_samples;
     a.start_time_lo = uint32_t(start_ticks);
@@ -165,6 +169,7 @@ void RxSession::open(uint32_t start_flags, uint32_t num_samples, uint64_t start_
         stream_ = nullptr;
         throw Error(std::string("omnicore:") + result_name(started), "OmniCore start RX: " + error);
     }
+    last_stats_ = och_struct<och_stats>();
     sample_rate_ = c.sample_rate;
     tracker_.reset();
     const size_t bytes = bounce_samples * channels_ * och_sample_size(och_format(a.format));
@@ -175,12 +180,48 @@ void RxSession::close(std::string *error) {
     if (!stream_) return;
     const int stopped = och_stop(stream_, 3000);
     if (stopped != OCH_OK && error) *error = och_last_error();
+    auto snap = och_struct<och_stats>();
+    if (och_get_stats(stream_, &snap) == OCH_OK) last_stats_ = snap;
     const int destroyed = och_destroy_stream(stream_);
     if (destroyed != OCH_OK && error && error->empty()) *error = och_last_error();
     stream_ = nullptr;
 }
 
-void RxSession::start(bool has_time, uint64_t ticks) { open(has_time ? OCH_RX_TIMED : 0, 0, ticks); }
+void RxSession::start(bool timed, bool has_time, uint64_t ticks, uint32_t num_samples) {
+    if (has_time) {
+        if (ticks == 0) {
+            open(OCH_RX_TIMED, 0, 0);
+            try {
+                check(och_rx_command(stream_, 0, 0, num_samples), "RX command");
+            } catch (...) {
+                close(nullptr);
+                throw;
+            }
+        } else {
+            open(OCH_RX_TIMED, num_samples, ticks);
+        }
+    } else if (timed) {
+        open(OCH_RX_TIMED, 0, 0);
+    } else if (num_samples > 0) {
+        open(OCH_RX_TIMED | OCH_RX_NOW, num_samples, 0);
+    } else {
+        open(0, 0, 0);
+    }
+}
+
+void RxSession::command(bool now, bool stop_cmd, uint64_t ticks, uint32_t num_samples) {
+    if (!stream_) throw Error("omnicore:STOPPED", "the RX stream is not running: call start first");
+    if (now && stop_cmd) throw invalid_argument("RX command cannot set both 'Now' and 'Stop'");
+    const uint32_t flags = stop_cmd ? OCH_RX_STOP : (now ? OCH_RX_NOW : 0u);
+    check(och_rx_command(stream_, flags, ticks, num_samples), "RX command");
+}
+
+mxArray *RxSession::stats() const {
+    if (!stream_) return make_stats_struct(last_stats_);
+    auto st = och_struct<och_stats>();
+    check(och_get_stats(stream_, &st), "get_stats");
+    return make_stats_struct(st);
+}
 
 void RxSession::stop() {
     std::string error;
@@ -245,6 +286,7 @@ mxArray *RxSession::meta_struct(const RxReport &r) const {
             .add("Gaps", gaps)
             .add("Late", make_bool(r.late))
             .add("Reconfigured", make_bool(r.reconfigured))
+            .add("EndOfBurst", make_bool(r.end_of_burst))
             .build();
 }
 

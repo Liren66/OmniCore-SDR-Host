@@ -239,3 +239,17 @@ och_command 是 SDK 原始控制入口，修改型命令只允许没有流对象
 | `och_hop_stop(dev, &final_stats)` | 停止硬件跳频，将 SPI 交还 PS，并恢复跳频前的 RF/增益配置 |
 
 引擎工作方式、完整示例、标志与实测结果见 [硬件跳频](hopping.md)。
+
+## UHSIF IDELAYE2 自动训练与 RX PRBS-32 校验
+
+需要固件能力 `uhsif_train=1`（`CH32H417_IP` 1.3 `0x01030002`）；旧固件上调用返回 `OCH_UNSUPPORTED`。正常运行时全部 38 路 FPGA `IDELAYE2`（`DATA[0..31]` 与 `CS_n`/`WR_n`/`RD_n`/`OE_n`/`SEL[0..1]`）保持已验证的上电默认值 `24`，训练或手动修改均只在运行时生效、不写 Flash。
+
+| 函数 | 作用 |
+|---|---|
+| `och_default_uhsif_train_args(&args)` | 初始化 `och_uhsif_train_args` 默认参数（`APPLY \| KEEP_DEFAULT_IF_ALL_PASS \| CHECK_RX`，每 tap 测 32 块、TX/RX 验证各 64 块） |
+| `och_uhsif_get_delay(dev, &cfg)` | 查询硬件能力、上电默认 tap（`24`）、全局/逐位模式及全部 38 路当前 tap 值 |
+| `och_uhsif_set_delay(dev, &cfg)` | 运行时手动设置全局统一 tap 或逐位 tap（`0..31`） |
+| `och_uhsif_reset_delay(dev)` | 将全部 38 路 `IDELAYE2` 恢复为上电默认值（`24`） |
+| `och_uhsif_train(dev, &args, &res)` | 全局或逐位（`per_bit=1`）扫描 CH32H417 → FPGA TX 路径 `0..31` tap；全通过时保持默认 tap `24`（除非清除 `KEEP_DEFAULT_IF_ALL_PASS`），存在误码边缘时改用窗口几何中心 `(min + max) / 2` 并校验；支持通过 `OCH_UHSIF_TRAIN_CHECK_RX` 启动 FPGA → CH32H417 硬件 PRBS-32 RX 校验 |
+
+C++ 包装类 `och::device` 提供 `uhsif_delay()`、`set_uhsif_delay()`、`reset_uhsif_delay()` 与 `train_uhsif()`。命令行用法见 [命令行：UHSIF IDELAYE2 自动训练](cli.md#uhsif-idelaye2-自动训练)。

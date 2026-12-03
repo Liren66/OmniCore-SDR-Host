@@ -1,6 +1,6 @@
 # MATLAB MEX gateway for OmniCoreSDR (user documentation: docs/matlab.md). Built from the top-level project with
 # -DOCH_BUILD_MATLAB=ON, or on its own against an installed OmniCore Host:
-#   cmake -S bindings/matlab -B build-matlab -DCMAKE_PREFIX_PATH=/opt/omnicore/0.9.1
+#   cmake -S bindings/matlab -B build-matlab -DCMAKE_PREFIX_PATH=/opt/omnicore/1.0.1
 # Matlab_ROOT_DIR selects the MATLAB installation when several are present. Without CMake, see
 # build_omnicore_mex.m.
 cmake_minimum_required(VERSION 3.20)
@@ -30,7 +30,7 @@ endforeach ()
 find_package(Matlab 9.4 REQUIRED COMPONENTS MX_LIBRARY)
 
 matlab_add_mex(NAME omnicore_mex
-        SRC mex/omnicore_mex.cpp mex/Registry.cpp mex/DeviceSession.cpp mex/RxSession.cpp mex/TxSession.cpp mex/LibraryLoader.cpp
+        SRC mex/omnicore_mex.cpp mex/Registry.cpp mex/DeviceSession.cpp mex/DeviceAdvanced.cpp mex/RxSession.cpp mex/TxSession.cpp mex/LibraryLoader.cpp
         R2018a
         # C API only: no MATLAB Engine / Data Array (C++ API) libraries.
         NO_IMPLICIT_LINK_TO_MATLAB_LIBRARIES

@@ -1,8 +1,10 @@
 classdef TxStream < handle
     %TXSTREAM Streaming writes and timed bursts to an omnicore.Device.
     %   TX = txStream(DEV) or TX = omnicore.TxStream(DEV, Name, Value) with
-    %     'BufferBytes'  host ring buffer, default 64 MiB
-    %     'Timeout'      seconds write waits without progress, default 1 (settable later)
+    %     'BufferBytes'    host ring buffer, default 64 MiB
+    %     'TransferBytes'  USB transfer block size in bytes (multiple of 16384, 16384..1048576)
+    %     'UsbQueueDepth'  number of in-flight USB transfers (2..128)
+    %     'Timeout'        seconds write waits without progress, default 1 (settable later)
     %
     %   write(TX, X)                       queue X (one column per TX channel); blocks until all
     %                                      of it is accepted
@@ -10,6 +12,7 @@ classdef TxStream < handle
     %   write(TX, X, 'EndBurst', true)     X ends the burst (X may be empty)
     %   S = status(TX)                     TX events since the last call: Underflow, Starved,
     %                                      Late, BurstAck, AckTime, AckTicks, Errors, LastError, Dropped
+    %   S = stats(TX)                      stream statistics (UsbBytes, Samples, DeviceUnderflows, ...)
     %   stop(TX)                           send what is queued and stop; the next write starts anew
     %
     %   X types as for omnicore.Device.transmit; all writes until stop must use the same kind
@@ -33,6 +36,8 @@ classdef TxStream < handle
     properties (SetAccess = private)
         Device
         BufferBytes = []
+        TransferBytes = []
+        UsbQueueDepth = []
     end
 
     properties
@@ -52,7 +57,7 @@ classdef TxStream < handle
             if ~(isa(dev, 'omnicore.Device') && isscalar(dev))
                 error('omnicore:InvalidArgument', 'TxStream: the first argument must be an omnicore.Device');
             end
-            opts = nameValueStruct({'BufferBytes', 'Timeout'}, varargin, 'txStream');
+            opts = nameValueStruct({'BufferBytes', 'TransferBytes', 'UsbQueueDepth', 'Timeout'}, varargin, 'txStream');
             if isfield(opts, 'Timeout')
                 obj.Timeout = opts.Timeout;
                 opts = rmfield(opts, 'Timeout');
@@ -60,6 +65,8 @@ classdef TxStream < handle
             obj.Id = omnicore_mex('tx_create', dev.requireId(), opts);
             obj.Device = dev;
             if isfield(opts, 'BufferBytes'), obj.BufferBytes = opts.BufferBytes; end
+            if isfield(opts, 'TransferBytes'), obj.TransferBytes = opts.TransferBytes; end
+            if isfield(opts, 'UsbQueueDepth'), obj.UsbQueueDepth = opts.UsbQueueDepth; end
         end
 
         function delete(obj)
@@ -82,6 +89,11 @@ classdef TxStream < handle
         function s = status(obj)
             %STATUS TX events since the last call (see the class help).
             s = omnicore_mex('tx_status', obj.requireId());
+        end
+
+        function s = stats(obj)
+            %STATS Stream throughput, queue occupancy, underflow/padding and timing statistics.
+            s = omnicore_mex('tx_stats', obj.requireId());
         end
 
         function stop(obj)

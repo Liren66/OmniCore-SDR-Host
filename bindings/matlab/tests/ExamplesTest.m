@@ -68,13 +68,16 @@ classdef ExamplesTest < matlab.unittest.TestCase
         end
 
         function docPagesExist(tc)
-            for topic = {'', 'Device', 'omnicore.RxStream', 'receive', 'setTime', 'examples', 'errors'}
+            for topic = {'', 'Device', 'omnicore.RxStream', 'receive', 'setTime', 'examples', 'errors', ...
+                         'fir', 'clock', 'hopping', 'multiSync', 'firmware', 'power'}
                 if isempty(topic{1})
                     f = omnicore.doc();
                 else
                     f = omnicore.doc(topic{1});
                 end
                 tc.verifyEqual(exist(f, 'file'), 2, topic{1});
+                [d, nm, ext] = fileparts(f);
+                tc.verifyEqual(exist(fullfile(d, 'zh-CN', [nm ext]), 'file'), 2, ['zh-CN/' nm ext]);
             end
             tc.verifyError(@() omnicore.doc('no_such_page'), 'omnicore:InvalidArgument');
             tc.verifyEqual(exist(fullfile(fileparts(which('omnicore_mex')), 'info.xml'), 'file'), 2);

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AD9361 硬件 FIR 与时钟链 - OmniCoreSDR</title><link rel="stylesheet" href="../omnicore.css"></head>
+<body>
+<div class="crumbs"><a href="index.html">OmniCoreSDR for MATLAB</a> › <a href="functions.html">函数和类</a> › AD9361 FIR 与时钟</div>
+<h1>AD9361 硬件 FIR 与时钟链 <span class="kind">设备方法与包函数</span></h1>
+<p class="purpose">配置 AD9361 片内可编程 RX/TX FIR 滤波器、查看/设置 6 级时钟链，并自检 10 MHz 参考 PLL</p>
+
+<h2>概述</h2>
+<p>从 OmniCore Host 0.9.x 开始，AD9361 硬件 FIR 滤波器冷启动默认旁路关闭。你可以直接在 MATLAB 中查询 FIR 状态、下发 <code>int16</code> 整数抽头或归一化的浮点数冲激响应、解析 ADI <code>.ftr</code> 文件、单独或原子性联合开关 RX/TX FIR、查看或编程 6 级 RX/TX 时钟链，以及触发 ADF4002 10 MHz 参考灯自检。</p>
+<div class="warn">每个方向的硬件 FIR 由该方向的两个物理通道共用（RX1/RX2 共用 RX FIR，TX1/TX2 共用 TX FIR）；RX 和 TX 还共用 BBPLL 与最终采样率。</div>
+
+<h2>FIR 属性与方法</h2>
+<div class="desc"><div class="syntax">dev.RxFirEnable, dev.TxFirEnable</div><p>逻辑值属性，启用或关闭对应方向的硬件 FIR，同时保持另一方向当前开关状态不变。</p></div>
+<div class="desc"><div class="syntax">s = fir(dev, direction)</div><p>读回经过 SPI 校验的 FIR 快照（<code>'rx'</code> 或 <code>'tx'</code>）：返回 <code>Direction</code>、<code>ChannelMask</code>、<code>Factor</code>（1/2/4）、<code>TapCount</code>（16–128）、<code>GainDb</code>、<code>Enabled</code>、<code>Verified</code>、<code>Crc32</code> 与 <code>Coefficients</code>（1 × <code>TapCount</code> <code>int16</code>）。</p></div>
+<div class="desc"><div class="syntax">s = setFir(dev, direction, tapsOrFile, Name, Value)</div>
+<p>把系数下发到 AD9361 硬件 FIR：</p>
+<ul>
+<li><code>tapsOrFile</code>：<code>int16</code> 抽头向量（16–128 阶、16 的倍数；TX Factor=1 最多 64 阶）、归一化 <code>double</code> 冲激响应（自动调用 <code>omnicore.quantizeFir</code> 量化对齐），或 <code>.ftr</code> 文件路径（用 <code>omnicore.readFtr</code> 解析，此时 <code>direction</code> 可为 <code>'both'</code>）。</li>
+<li>选项：<code>'Factor'</code>（<code>1</code> | <code>2</code> | <code>4</code>）、<code>'GainDb'</code>（RX: <code>-12,-6,0,6</code>；TX: <code>-6,0</code>）、<code>'ChannelMask'</code>（<code>3</code>）、<code>'Enable'</code>（逻辑值）、<code>'CoefficientsOnly'</code>（逻辑值，忽略完整 ADI <code>.ftr</code> 中的 <code>RTX/RRX/BWTX/BWRX</code> 时钟与带宽行）。</li>
+</ul></div>
+<div class="desc"><div class="syntax">setFirEnabled(dev, rxEnable, txEnable)</div><p>在一次事务中同时设置 RX 与 TX 的 FIR 开关（部分抽取/插值比组合要求收发同时切换才能被 AD9361 时钟链接受）。</p></div>
+
+<h2>MATLAB FIR 辅助函数</h2>
+<div class="desc"><div class="syntax">ftr = omnicore.readFtr(path, 'CoefficientsOnly', tf)</div><p>纯 MATLAB 实现的 ADI <code>.ftr</code> 文本解析器（支持单列与双列 TX/RX 文件）。默认拒绝带 <code>RTX</code>/<code>RRX</code>/<code>BWTX</code>/<code>BWRX</code> 的文件，传入 <code>'CoefficientsOnly', true</code> 可仅提取系数与增益/倍率。</p></div>
+<div class="desc"><div class="syntax">q = omnicore.quantizeFir(h, Name, Value)</div><p>把实数冲激响应 <code>h</code> 量化为 16 阶对齐的 <code>int16</code> 抽头并尽量保持通带增益一致。选项：<code>'Direction'</code>（<code>'rx'|'tx'</code>）、<code>'Factor'</code>（<code>1|2|4</code>）、<code>'GainDb'</code>、<code>'MaxTaps'</code>。</p></div>
+
+<h2>6 级时钟链与参考自检</h2>
+<div class="desc"><div class="syntax">c = clock(dev)</div><p>返回 <code>ReferenceHz</code>（40 MHz）以及 6 级时钟向量 <code>Rx</code>（<code>[BBPLL ADC R2 R1 RF SampleRate]</code>）和 <code>Tx</code>（<code>[BBPLL DAC T2 T1 TF SampleRate]</code>），单位 Hz。</p></div>
+<div class="desc"><div class="syntax">c = setClock(dev, rxChain, txChain)</div><p>显式设置 6 级 RX/TX 时钟链（Hz）并同步更新 <code>dev.SampleRate</code>（若硬件时间此前已设过，改变采样率时发出 <code>omnicore:TimeInvalidated</code> 警告）。</p></div>
+<div class="desc"><div class="syntax">c = setSampleRate(dev, rateHz)</div><p>设置共享采样率（取时钟链最接近的整 Hz）并返回完整的 <code>clock()</code> 读回结构。</p></div>
+<div class="desc"><div class="syntax">r = testReference(dev)</div><p>让 ADF4002 MUXOUT 闪烁 D5 三次并恢复原 <code>ClockSource</code>，返回 <code>GpioVerified</code>、<code>ChipVerified</code>、<code>VisualConfirmationRequired</code>。</p></div>
+
+<h2>示例</h2>
+<pre><code>dev = omnicore.Device('SampleRate', 30.72e6);
+h = rcosdesign(0.25, 12, 4, 'sqrt');             % Communications Toolbox
+q = omnicore.quantizeFir(h, 'Direction', 'rx', 'Factor', 1);
+s = setFir(dev, 'rx', q.Coefficients, 'Factor', 1, 'GainDb', q.GainDb, 'Enable', true);
+c = clock(dev);
+setFirEnabled(dev, false, false);                % 恢复旁路关闭</code></pre>
+
+<h2>另请参阅</h2>
+<p class="seealso"><a href="omnicore.Device.html">omnicore.Device</a><a href="hopping.html">硬件高速跳频</a><a href="examples.html">示例（fir_filter_demo）</a></p>
+</body></html>

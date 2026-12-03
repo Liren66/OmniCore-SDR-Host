@@ -56,6 +56,10 @@ stop(tx); stop(rx);</code></pre>
 <tr><td>通道、<code>IQBits</code></td><td>不可以，先停止所有流（<code>omnicore:BUSY</code>）</td></tr>
 </table>
 
+<h2>单流多次定时突发 RX 与流统计</h2>
+<p>同一个 <code>RxStream</code> 可以在不关闭、不复位 USB 管道的情况下连续调度多个定时采集突发：用 <code>start(rx, 'Timed', true)</code> 让流处于定时等待状态，再用 <code>command(rx, 'StartTime', t, 'NumSamples', n)</code> 或 <code>command(rx, 'Now', true, 'NumSamples', n)</code> 下发多次采集命令，每次有限突发结束时 <code>meta.EndOfBurst</code> 为 true。</p>
+<p>可以在 <code>receive</code>、<code>transmit</code>、<code>transmitRepeat</code>、<code>rxStream</code>、<code>txStream</code> 中传入 <code>'TransferBytes'</code> 与 <code>'UsbQueueDepth'</code> 调优延迟与吞吐，并调用 <code>stats(rx)</code> / <code>stats(tx)</code> 查看 USB 字节计数、队列峰值、溢出/欠流、resync 与耗时（<code>stop</code> 后仍保留最终快照）。</p>
+
 <h2>另请参阅</h2>
 <p class="seealso"><a href="omnicore.RxStream.html">omnicore.RxStream</a><a href="omnicore.TxStream.html">omnicore.TxStream</a><a href="time_pps.html">硬件时间与 PPS</a><a href="examples.html">示例</a></p>
 </body></html>

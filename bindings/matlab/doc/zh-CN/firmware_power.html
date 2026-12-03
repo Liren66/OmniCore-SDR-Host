@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>供电、SDK 命令与桥接固件 - OmniCoreSDR</title><link rel="stylesheet" href="../omnicore.css"></head>
+<body>
+<div class="crumbs"><a href="index.html">OmniCoreSDR for MATLAB</a> › <a href="functions.html">函数和类</a> › 供电、命令与固件</div>
+<h1>供电状态、原始 SDK 命令与 CH32 桥接固件</h1>
+<p class="purpose">查询 USB Type-C 供电广播、发送原始 SDK 调试命令，以及查询或升级 CH32H417 USB 桥接固件</p>
+
+<h2>供电查询、命令透传与缓存固件信息</h2>
+<div class="desc"><div class="syntax">p = powerStatus(dev) / powerStatus(dev, 'Timeout', 0.2)</div><p>读取 HD3SS3220 Type-C CC 检测结果（<code>SnapshotValid</code>、<code>AttachedState</code>、<code>CurrentDetected</code>、<code>SourceCurrentMa</code>、<code>Supports3A</code>、<code>Live</code>）；<code>'Timeout', 0</code> 只读缓存。</p></div>
+<div class="desc"><div class="syntax">reply = command(dev, cmd) / command(dev, cmd, 'Timeout', 5)</div><p>经串行控制通道发送原始 SDK 文本查询或命令（如 <code>'system_info?'</code>、<code>'digital_self_test!'</code>）。执行会改状态的命令时请先停止流并在之后重新 <code>configure(dev, ...)</code>。</p></div>
+<div class="desc"><div class="syntax">fw = firmwareInfo(dev)</div><p>返回打开 <code>dev</code> 时缓存的 CH32 USB 桥接固件与 Bootloader 信息。</p></div>
+
+<h2>CH32 桥接固件工具（须先关闭设备）</h2>
+<div class="warn">以下函数直接通过 USB EP0 控制端点通信，不需要 Zynq RF 运行；因此调用前必须确保没有任何打开的 <code>omnicore.Device</code>（先执行 <code>delete(dev)</code>，否则报 <code>omnicore:BUSY</code>）。<code>firmwareUpdate</code> 会擦写非易失 Flash，升级途中请勿拔线。</div>
+<table>
+<tr><th>函数</th><th>说明</th></tr>
+<tr><td><code>omnicore.firmwareQuery(serial)</code></td><td>实时查询 CH32 运行模式、应用/Bootloader 版本与校验状态（单台设备可省略 <code>serial</code>）</td></tr>
+<tr><td><code>omnicore.firmwareReadImage(path)</code></td><td>读取并校验 <code>.ocfw</code> 固件包的文件头与 CRC32</td></tr>
+<tr><td><code>omnicore.firmwareUpdate(path, 'Serial', s, 'Progress', true)</code></td><td>进入 Bootloader、擦除、写入、校验并重启进入新固件（约 10–20 秒）</td></tr>
+<tr><td><code>omnicore.firmwareEnterBootloader(serial)</code></td><td>不写 Flash，仅把 CH32 桥接芯片切换进 Bootloader</td></tr>
+<tr><td><code>omnicore.firmwareStartApp(serial)</code></td><td>从 Bootloader 启动已安装的桥接应用固件</td></tr>
+</table>
+
+<h2>示例</h2>
+<pre><code>dev = omnicore.Device();
+powerStatus(dev)
+disp(command(dev, 'system_info?'))
+fwOpen = firmwareInfo(dev);
+delete(dev);
+
+fw = omnicore.firmwareQuery()
+% img = omnicore.firmwareReadImage('ch32_bridge.ocfw');
+% omnicore.firmwareUpdate('ch32_bridge.ocfw', 'Progress', true);</code></pre>
+
+<h2>另请参阅</h2>
+<p class="seealso"><a href="omnicore.Device.html">omnicore.Device</a><a href="omnicore.Device.status.html">info, status, events</a></p>
+</body></html>

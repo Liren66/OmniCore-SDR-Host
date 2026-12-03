@@ -23,7 +23,9 @@
 
 namespace omnicore_mex {
     struct TxOptions {
-        uint32_t buffer_bytes = 0; // host ring buffer; 0 = library default (64 MiB)
+        uint32_t buffer_bytes = 0;    // host ring buffer; 0 = library default (64 MiB)
+        uint32_t transfer_bytes = 0;  // USB transfer block; 0 = library default (196608)
+        uint32_t usb_queue_depth = 0; // in-flight USB transfers; 0 = library default (32)
     };
 
     struct TxWrite {
@@ -53,6 +55,7 @@ namespace omnicore_mex {
 
         // TX events since the last call (and the repeat thread's error, as an exception).
         mxArray *status();
+        mxArray *stats() const;
 
         // One burst on a stream of its own; returns once the device acknowledged its end.
         static mxArray *transmit(DeviceSession &device, const TxOptions &options, const mxArray *x, const TxWrite &how,
@@ -73,6 +76,7 @@ namespace omnicore_mex {
         DeviceSession &device_;
         TxOptions options_;
         och_stream *stream_ = nullptr;
+        och_stats last_stats_{};
         och_format format_ = OCH_FC32;
         size_t channels_ = 0, sample_bytes_ = 0, mtu_ = 0;
         uint32_t tick_rate_ = 0;

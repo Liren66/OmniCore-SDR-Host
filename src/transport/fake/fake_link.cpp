@@ -210,6 +210,22 @@ namespace och::transport {
     size_t FakeLink::transfer(Pipe pipe, uint8_t *data, size_t size, uint32_t) {
         std::lock_guard<std::mutex> lock(mutex);
         if (unplugged) throw Error(gone);
+        if (pipe == Pipe::sample_in) {
+            const size_t n = std::min(size, rx.size());
+            if (n) {
+                std::copy_n(rx.begin(), n, data);
+                rx.erase(rx.begin(), rx.begin() + static_cast<std::ptrdiff_t>(n));
+            }
+            return n;
+        }
+        if (pipe == Pipe::sample_out) {
+            if (submit_fails) {
+                submit_fails = false;
+                throw Error("completion: injected sample_out failure");
+            }
+            tx.insert(tx.end(), data, data + size);
+            return size;
+        }
         if (pipe != Pipe::control_out) return 0; // nothing stale to drain, no diagnostics log
         control_out_partial.append(reinterpret_cast<const char *>(data), size);
         for (size_t end; (end = control_out_partial.find('\n')) != std::string::npos;) {

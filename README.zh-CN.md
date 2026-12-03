@@ -33,6 +33,7 @@ OmniCore Host（OCH）是 **OmniCoreSDR**（AD9361 + Zynq + CH32H417 USB 桥）�
 - **时钟**：外部 10 MHz 参考、RX/TX 独立外部 LO、PPS 驯服 40 MHz 晶振。[参考与外部 LO](docs/zh-CN/reference-lo.md) · [PPS](docs/zh-CN/pps.md)
 - **接入常用工具**：`och` 命令行、C ABI + C++ 包装、SoapySDR（GNU Radio、SDR++、SDRangel、Python）、MATLAB 与 Simulink。
 - **USB 升级桥接固件**：`och firmware update`。[桥接固件升级](docs/zh-CN/firmware-update.md)
+- **UHSIF 接口自动训练**：CH32H417 ↔ FPGA 高速并口运行时 `IDELAYE2` 延迟校准（`och uhsif-train` / `och_uhsif_train`）与硬件 RX PRBS-32 误码校验。[API](docs/zh-CN/api.md#uhsif-idelaye2-自动训练与-rx-prbs-32-校验) · [命令行](docs/zh-CN/cli.md#uhsif-idelaye2-自动训练)
 
 ## 快速上手
 
@@ -43,7 +44,7 @@ OmniCore Host（OCH）是 **OmniCoreSDR**（AD9361 + Zynq + CH32H417 USB 桥）�
 <details>
 <summary><b>Windows 10/11 x64</b></summary>
 
-运行 `OmniCoreHost-0.9.1-win64-setup.exe`，默认安装到 `C:\Program Files\OmniCore Host` 并加入 PATH。安装包含 `och.exe`、运行库、头文件、MinGW/MSVC 导入库、CMake 包配置、示例与文档，以及驱动助手：
+运行 `OmniCoreHost-1.0.1-win64-setup.exe`，默认安装到 `C:\Program Files\OmniCore Host` 并加入 PATH。安装包含 `och.exe`、运行库、头文件、MinGW/MSVC 导入库、CMake 包配置、示例与文档，以及驱动助手：
 
 ```powershell
 och-driver check      # 只检查，不修改系统
@@ -58,10 +59,10 @@ och-driver install    # 为 VID 1A86 / PID 5537 安装 libusbK（需 UAC）
 <summary><b>Linux x86_64</b></summary>
 
 ```bash
-tar -xzf OmniCoreHost-0.9.1-linux-x86_64.tar.gz
-sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-linux /opt/omnicore/0.9.1
-sudo ln -sfn /opt/omnicore/0.9.1/bin/och /usr/local/bin/och
-sudo install -m 0644 /opt/omnicore/0.9.1/share/omnicore/60-omnicore.rules /etc/udev/rules.d/
+tar -xzf OmniCoreHost-1.0.1-linux-x86_64.tar.gz
+sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-linux /opt/omnicore/1.0.1
+sudo ln -sfn /opt/omnicore/1.0.1/bin/och /usr/local/bin/och
+sudo install -m 0644 /opt/omnicore/1.0.1/share/omnicore/60-omnicore.rules /etc/udev/rules.d/
 sudo udevadm control --reload-rules
 ```
 
@@ -75,10 +76,10 @@ sudo udevadm control --reload-rules
 不需要驱动，也不需要 Homebrew（libusb 已静态链接）：
 
 ```bash
-tar -xzf OmniCoreHost-0.9.1-macos-universal.tar.gz
+tar -xzf OmniCoreHost-1.0.1-macos-universal.tar.gz
 xattr -dr com.apple.quarantine OmniCoreHost-macos   # 浏览器下载的归档会被 Gatekeeper 隔离
-sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-macos /opt/omnicore/0.9.1
-sudo ln -sfn /opt/omnicore/0.9.1/bin/och /usr/local/bin/och
+sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-macos /opt/omnicore/1.0.1
+sudo ln -sfn /opt/omnicore/1.0.1/bin/och /usr/local/bin/och
 ```
 
 </details>

@@ -35,6 +35,26 @@
 <tr><td><a href="omnicore.Device.time.html"><code>time</code>, <code>timeTicks</code>, <code>setTime</code>, <code>lastPPS</code></a></td><td>硬件时间（样点计数）与 PPS 对时</td></tr>
 </table>
 
+<h2>AD9361 FIR 与时钟</h2>
+<table>
+<tr><td><a href="fir_clock.html"><code>fir</code>, <code>setFir</code>, <code>setFirEnabled</code></a></td><td>读取、上传并开关 AD9361 硬件 RX/TX FIR 滤波器</td></tr>
+<tr><td><a href="fir_clock.html"><code>omnicore.readFtr</code>, <code>omnicore.quantizeFir</code></a></td><td>解析 ADI <code>.ftr</code> 文件，将归一化响应量化为 16 位抽头</td></tr>
+<tr><td><a href="fir_clock.html"><code>clock</code>, <code>setClock</code>, <code>setSampleRate</code>, <code>testReference</code></a></td><td>查看/编程 6 级时钟链，触发 10 MHz 参考自检</td></tr>
+</table>
+
+<h2>硬件跳频与多板同步</h2>
+<table>
+<tr><td><a href="hopping.html"><code>hopPrepare</code>, <code>hopArm</code>, <code>hopStop</code>, <code>hopStatus</code>, <code>hopTiming</code>, <code>hopSetTiming</code></a></td><td>FPGA Fastlock 硬件跳频（10k/20k hops/s）及运行中热切驻留时间</td></tr>
+<tr><td><a href="multi_sync.html"><code>omnicore.multiSync</code></a></td><td>多板参考锁定检查、AD9361 MCS 与同步时间加载</td></tr>
+<tr><td><a href="multi_sync.html"><code>syncStatus</code>, <code>setSync</code>, <code>syncTrigger</code>, <code>syncClear</code>, <code>mcsStep</code></a></td><td>单板 <code>REF_OUT</code> / <code>TRIG</code> / <code>SYNC</code> 控制与手动 MCS 步进</td></tr>
+</table>
+
+<h2>供电、命令与桥接固件</h2>
+<table>
+<tr><td><a href="firmware_power.html"><code>powerStatus</code>, <code>command</code>, <code>firmwareInfo</code></a></td><td>USB-C 供电状态查询、原始 SDK 命令透传、缓存固件版本</td></tr>
+<tr><td><a href="firmware_power.html"><code>firmwareQuery</code>, <code>firmwareReadImage</code>, <code>firmwareUpdate</code>, <code>firmwareEnterBootloader</code>, <code>firmwareStartApp</code></a></td><td>CH32 USB 桥接固件版本查询与 EP0 刷写工具</td></tr>
+</table>
+
 <h2>帮助</h2>
 <table>
 <tr><td><a href="omnicore.doc.html"><code>omnicore.doc</code></a></td><td>在帮助浏览器中打开本文档</td></tr>

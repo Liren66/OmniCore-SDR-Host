@@ -74,5 +74,68 @@ classdef OfflineTest < matlab.unittest.TestCase
             tc.verifyEqual(omnicore_mex('count'), 0);
             tc.verifyFalse(mislocked('omnicore_mex'));
         end
+
+        function newMexCommandsCheckHandlesAndArgs(tc)
+            bad = uint64(987654321);
+            tc.verifyError(@() omnicore_mex('fir_get', bad, 'rx'), 'omnicore:InvalidHandle');
+            tc.verifyError(@() omnicore_mex('fir_enable', bad, 1, 0), 'omnicore:InvalidHandle');
+            tc.verifyError(@() omnicore_mex('clock_get', bad), 'omnicore:InvalidHandle');
+            tc.verifyError(@() omnicore_mex('test_reference', bad), 'omnicore:InvalidHandle');
+            tc.verifyError(@() omnicore_mex('hop_prepare', bad, struct('RxFrequencies', 2.4e9)), 'omnicore:InvalidHandle');
+            tc.verifyError(@() omnicore_mex('hop_arm', bad), 'omnicore:InvalidHandle');
+            tc.verifyError(@() omnicore_mex('hop_stop', bad), 'omnicore:InvalidHandle');
+            tc.verifyError(@() omnicore_mex('hop_status', bad), 'omnicore:InvalidHandle');
+            tc.verifyError(@() omnicore_mex('hop_set_timing', bad, 100, 20), 'omnicore:InvalidHandle');
+            tc.verifyError(@() omnicore_mex('hop_get_timing', bad), 'omnicore:InvalidHandle');
+            tc.verifyError(@() omnicore_mex('sync_status', bad), 'omnicore:InvalidHandle');
+            tc.verifyError(@() omnicore_mex('sync_set', bad, struct('RefOut', 1)), 'omnicore:InvalidHandle');
+            tc.verifyError(@() omnicore_mex('sync_trigger', bad, 'now'), 'omnicore:InvalidHandle');
+            tc.verifyError(@() omnicore_mex('sync_clear', bad), 'omnicore:InvalidHandle');
+            tc.verifyError(@() omnicore_mex('mcs_step', bad, 0), 'omnicore:InvalidHandle');
+            tc.verifyError(@() omnicore_mex('multi_sync', bad), 'omnicore:InvalidHandle');
+            tc.verifyError(@() omnicore_mex('multi_sync', uint64([])), 'omnicore:InvalidArgument');
+            tc.verifyError(@() omnicore_mex('power_status', bad), 'omnicore:InvalidHandle');
+            tc.verifyError(@() omnicore_mex('command', bad, 'system_info?'), 'omnicore:InvalidHandle');
+            tc.verifyError(@() omnicore_mex('firmware_info', bad), 'omnicore:InvalidHandle');
+            tc.verifyError(@() omnicore_mex('rx_command', bad, struct('Now', 1)), 'omnicore:InvalidHandle');
+            tc.verifyError(@() omnicore_mex('rx_stats', bad), 'omnicore:InvalidHandle');
+            tc.verifyError(@() omnicore_mex('tx_stats', bad), 'omnicore:InvalidHandle');
+        end
+
+        function firFtrAndQuantizeOffline(tc)
+            root = fileparts(fileparts(fileparts(fileparts(mfilename('fullpath')))));
+            ftrPath = fullfile(root, 'examples', 'fir', 'identity16.ftr');
+            tc.assertTrue(logical(isfile(ftrPath)), sprintf('missing test fixture: %s', ftrPath));
+            f = omnicore.readFtr(ftrPath);
+            tc.verifyEqual(f.Rx.TapCount, 16);
+            tc.verifyEqual(f.Tx.TapCount, 16);
+            tc.verifyEqual(f.Rx.Factor, 1);
+            tc.verifyEqual(f.Rx.GainDb, 0);
+            tc.verifyEqual(f.Rx.Coefficients(1), int16(32767));
+            tc.verifyEmpty(f.IgnoredProfileFields);
+
+            % Quantize normalized floating-point filter taps (padded to multiple of 16)
+            h = ones(1, 21) / 21;
+            q = omnicore.quantizeFir(h, 'Direction', 'rx', 'Factor', 1);
+            tc.verifyClass(q.Coefficients, 'int16');
+            tc.verifyEqual(q.TapCount, 32);
+            tc.verifyEqual(numel(q.Coefficients), 32);
+            tc.verifyEqual(q.QuantizedGain, 1.0, 'AbsTol', 0.02);
+
+            % TX factor 1 enforces <= 64 taps; >64 taps throws InvalidArgument
+            tc.verifyError(@() omnicore.quantizeFir(ones(1, 70), 'Direction', 'tx', 'Factor', 1), ...
+                           'omnicore:InvalidArgument');
+            tc.verifyError(@() omnicore.readFtr('nonexistent_filter_file.ftr'), 'omnicore:InvalidArgument');
+        end
+
+        function firmwareAndSyncValidationOffline(tc)
+            tc.verifyError(@() omnicore.firmwareReadImage('does_not_exist.ocfw'), 'omnicore:NOT_FOUND');
+            tc.verifyError(@() omnicore.firmwareReadImage(''), 'omnicore:InvalidArgument');
+            tc.verifyError(@() omnicore.firmwareQuery('OmniCoreDOESNOTEXIST'), 'omnicore:NOT_FOUND');
+            tc.verifyError(@() omnicore.firmwareUpdate('does_not_exist.ocfw', 'Serial', 'OmniCoreDOESNOTEXIST'), ...
+                           'omnicore:NOT_FOUND');
+            tc.verifyError(@() omnicore.multiSync([]), 'omnicore:InvalidArgument');
+            tc.verifyError(@() omnicore.TxStream(42), 'omnicore:InvalidArgument');
+        end
     end
 end
