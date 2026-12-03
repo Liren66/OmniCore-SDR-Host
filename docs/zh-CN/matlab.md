@@ -15,7 +15,23 @@
 
 ## 安装
 
-发布页提供每个平台一个 zip：`omnicore-matlab-<版本>-<平台>.zip`，平台为 `win64`、`maca64`（Apple Silicon，MATLAB R2023b+）或 `glnxa64`。解压得到文件夹 `omnicore-matlab`，里面有 MEX 文件、`+omnicore` 包、OmniCore Host 运行库、示例和参考文档，不需要另装 OmniCore Host。
+### 方式一：直接安装包（`.mltbx`，推荐）
+
+发布页提供全平台合一的 MATLAB 附加功能安装包 **`OmniCoreSDR-<版本>.mltbx`**（内含 Windows x64、Linux x86_64、Apple Silicon macOS 三平台二进制、`+omnicore`、示例与中英文帮助文档）：
+
+- 在 MATLAB“当前文件夹”中直接双击 **`OmniCoreSDR-<版本>.mltbx`** 即可安装（也可在命令行执行）：
+
+```matlab
+matlab.addons.toolbox.installToolbox('OmniCoreSDR-1.0.1.mltbx');
+omnicore.version()                      % Library、Header 版本一致
+omnicore.findDevices()                  % 列出已连接的设备
+```
+
+安装后会自动把工具箱与 `examples/` 加入 MATLAB 路径并注册帮助浏览器文档，之后可在 **主页 → 附加功能 → 管理附加功能** 中升级或卸载。
+
+### 方式二：免安装压缩包（`.zip`）
+
+发布页同时提供分平台压缩包：`omnicore-matlab-<版本>-<平台>.zip`，平台为 `win64`、`maca64`（Apple Silicon，MATLAB R2023b+）或 `glnxa64`。解压得到文件夹 `omnicore-matlab`，不需要另装 OmniCore Host。
 
 ```matlab
 addpath('<解压目录>/omnicore-matlab');   % 用 savepath 永久保存
@@ -24,7 +40,7 @@ omnicore.findDevices()                  % 列出已连接的设备
 ```
 
 - **Windows**：USB 驱动仍需安装一次：装 OmniCore Host 安装包并运行 `och-driver install`。安装包里勾选 “Install the MATLAB toolbox” 时，同样的文件夹会装到 `C:\Program Files\OmniCore Host\matlab`，`addpath` 这个目录即可。
-- **macOS**：从浏览器下载的 zip 会被 Gatekeeper 隔离，MEX 文件会被拒绝加载。解压后运行一次：`xattr -dr com.apple.quarantine omnicore-matlab`。
+- **macOS**：从浏览器下载的文件会被 Gatekeeper 隔离，MEX 文件会被拒绝加载。解压后（或对 `.mltbx` 的附加功能安装目录）运行一次：`xattr -dr com.apple.quarantine <工具箱目录>`。
 - **Linux**：需要 udev 规则，见 [Linux 与 macOS 安装](install.md)。发布包里的 `libomnicore.so.1` 静态链接了 libstdc++，以避开 MATLAB 自带的旧版 libstdc++（见[排错](#排错)）。
 
 设备同一时间只能被一个进程打开：MATLAB 持有设备时，`och`、GNU Radio 等其他程序打不开它，反之亦然。

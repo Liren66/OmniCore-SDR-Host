@@ -4,17 +4,18 @@ Use OmniCoreSDR directly from MATLAB R2018a and later: capture, transmit, timed 
 
 ## Installation (release package)
 
-1. Extract `omnicore-matlab-<version>-<platform>.zip` to get the `omnicore-matlab` folder: the MEX file, the `+omnicore` package, the OmniCore Host runtime libraries, `examples`, and `doc`.
-2. In MATLAB:
+**Direct MATLAB installer (recommended)**: double-click `OmniCoreSDR-<version>.mltbx` in MATLAB (or run `matlab.addons.toolbox.installToolbox('OmniCoreSDR-<version>.mltbx')`) to install the toolbox, `examples/`, and help docs in one step. It bundles Windows x64, Linux x86_64, and Apple Silicon binaries.
 
-   ```matlab
-   addpath('<extract-dir>/omnicore-matlab');   % use savepath to keep it permanently
-   omnicore.version()
-   omnicore.findDevices()
-   ```
+**Portable zip archive**: extract `omnicore-matlab-<version>-<platform>.zip` to get the `omnicore-matlab` folder (MEX file, `+omnicore`, runtime libraries, `examples`, `doc`) and run in MATLAB:
+
+```matlab
+addpath('<extract-dir>/omnicore-matlab');   % use savepath to keep it permanently
+omnicore.version()
+omnicore.findDevices()
+```
 
 - **Windows**: install the USB driver first with the OmniCore Host installer (`och-driver install`). If you select the "MATLAB" component in the installer, the folder is at `C:\Program Files\OmniCore Host\matlab`.
-- **macOS**: Gatekeeper quarantines downloaded zips; after extracting, run `xattr -dr com.apple.quarantine omnicore-matlab` once.
+- **macOS**: Gatekeeper quarantines browser downloads; after extracting (or for the `.mltbx` Add-Ons folder), run `xattr -dr com.apple.quarantine <toolbox-dir>` once.
 - **Linux**: requires the udev rule (`packaging/linux/60-omnicore.rules`); see `docs/install.md` in the OmniCore Host documentation.
 
 ## Minimal example

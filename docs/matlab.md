@@ -15,7 +15,23 @@ MATLAB R2018a and later are supported. The code does not use `arguments` blocks 
 
 ## Installation
 
-The releases page provides one zip per platform: `omnicore-matlab-<version>-<platform>.zip`, where the platform is `win64`, `maca64` (Apple Silicon, MATLAB R2023b+), or `glnxa64`. Extracting it gives the `omnicore-matlab` folder, containing the MEX file, the `+omnicore` package, the OmniCore Host runtime libraries, examples, and reference documentation; OmniCore Host does not need to be installed separately.
+### Option 1: Direct MATLAB Toolbox Installer (`.mltbx`, recommended)
+
+The releases page provides **`OmniCoreSDR-<version>.mltbx`** (a single universal Add-On package bundling Windows x64, Linux x86_64, and Apple Silicon macOS binaries, `+omnicore`, `examples`, and bilingual help docs):
+
+- Double-click **`OmniCoreSDR-<version>.mltbx`** from MATLAB's Current Folder browser (or install from the MATLAB Command Window):
+
+```matlab
+matlab.addons.toolbox.installToolbox('OmniCoreSDR-1.0.1.mltbx');
+omnicore.version()                         % Library and Header versions match
+omnicore.findDevices()                     % list connected devices
+```
+
+This adds both the toolbox and `examples/` to the MATLAB path and registers the reference pages in the Help browser automatically; manage or uninstall it at any time from **Home → Add-Ons → Manage Add-Ons**.
+
+### Option 2: Portable Zip Archives (`.zip`)
+
+The releases page also provides one zip per platform: `omnicore-matlab-<version>-<platform>.zip`, where the platform is `win64`, `maca64` (Apple Silicon, MATLAB R2023b+), or `glnxa64`. Extracting it gives the `omnicore-matlab` folder; OmniCore Host does not need to be installed separately.
 
 ```matlab
 addpath('<extract-dir>/omnicore-matlab');   % use savepath to keep it permanently
@@ -24,7 +40,7 @@ omnicore.findDevices()                     % list connected devices
 ```
 
 - **Windows**: the USB driver still needs to be installed once: install the OmniCore Host installer and run `och-driver install`. If you tick "Install the MATLAB toolbox" in the installer, the same folder is installed to `C:\Program Files\OmniCore Host\matlab`; just `addpath` that directory.
-- **macOS**: Gatekeeper quarantines zips downloaded from a browser, and the MEX file will be refused. After extracting, run once: `xattr -dr com.apple.quarantine omnicore-matlab`.
+- **macOS**: Gatekeeper quarantines files downloaded from a browser, and the MEX file will be refused. After extracting the zip (or in the Add-Ons install folder for `.mltbx`), run once: `xattr -dr com.apple.quarantine <toolbox-dir>`.
 - **Linux**: requires the udev rule; see [Installing on Linux and macOS](install.md). The `libomnicore.so.1` in the release package statically links libstdc++ to avoid the older libstdc++ shipped with MATLAB (see [Troubleshooting](#troubleshooting)).
 
 A device can only be opened by one process at a time: while MATLAB holds the device, `och`, GNU Radio, and other programs cannot open it, and vice versa.

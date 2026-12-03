@@ -4,23 +4,22 @@ OCH 0.7.0 起，`och sync` 和 `och_multi_sync()` 可以把多块 OmniCore SDR �
 
 ## 两种接法
 
-**菊花链（默认，`--mode chain`）**：不需要外部参考。
+![多板同步接线：菊花链与公共参考](../images/zh-CN/multi-board-sync.svg)
 
-```text
-主板 J13 REF_OUT ──> 从板1 J3 10M_EXT      从板1 J13 ──> 从板2 J3 ……
-主板 J9 TRIG ──> 1 分 N ──┬──> 主板 J1 AD9361_SYNC
-                          ├──> 从板1 J1
-                          └──> 从板2 J1        （各分支线长相同）
-```
+**菊花链（默认，`--mode chain`）**：不需要外部参考源。每块板的 `J13 REF_OUT` 串接到下一块板的 `J3 10M_EXT`；主板 `J9 TRIG` 经等长分支的 1 分 N 功分器并行接到每块板（包括主板自身）的 `J1 AD9361_SYNC`。主板默认用自己的 40 MHz 自由运行；若主板 `J3` 接了外部 10 MHz，加上 `--master-ext-ref`，整条链都会跟随它。
 
-主板用自己的 40 MHz 自由运行。如果主板 J3 接了 10 MHz，加 `--master-ext-ref`，整条链都会跟随它。
+**公共参考（`--mode common`）**：例如带多路输出的铷钟或 GPSDO，分别把 10 MHz 与 1 PPS 分配到每块板的 `J3` 和 `J6 PPS_EXT`。执行 AD9361 MCS 时，每块板另外用一根短线把自己的 `J9 TRIG` 接到自己的 `J1 AD9361_SYNC`。
 
-**公共参考（`--mode common`）**：例如带多路输出的铷钟或 GPSDO。
+### SMA 接口速查
 
-```text
-10 MHz 分配 ──> 每块板 J3        PPS 分配 ──> 每块板 J6 PPS_EXT
-做 MCS 时：每块板用一根短线把自己的 J9 接到自己的 J1
-```
+| 接口 | 方向 | 信号 | 在多板同步中的作用 |
+|---|---|---|---|
+| `J3`（`10M_EXT`） | 输入 | 10 MHz 参考 | 通过 ADF4002 锁定板载 40 MHz 晶振（菊花链从板；公共参考全部板） |
+| `J13`（`REF_OUT`） | 输出 | 10 MHz（40 MHz ÷ 4） | 菊花链模式下输出给下一块板的 `J3` |
+| `J9`（`TRIG`） | 输出 | FPGA 同步 / PPS 脉冲 | 菊花链模式下经功分器送至所有板 `J1`；公共参考下环回至本板 `J1` 做 MCS |
+| `J1`（`AD9361_SYNC`） | 输入 | AD9361 MCS / 同步沿 | 接收 MCS 脉冲，并在菊花链模式下锁存 `start_time` |
+| `J6`（`PPS_EXT`） | 输入 | 1 PPS 秒脉冲 | 公共参考模式下锁存 `start_time` 并监测锁定 |
+| `J10` / `J11` | 输入 | 外部 TX / RX LO（2 × RF） | 可选：多板载波本振相位同步（见 [参考与外部 LO](reference-lo.md)） |
 
 ## 命令
 
@@ -69,6 +68,8 @@ if (och_multi_sync(devs, 2, &a, r) != OCH_OK) puts(och_last_error());
 ```
 
 单板接口：`och_get_sync_status`、`och_set_sync`（REF_OUT、TRIG、脉宽、周期、发出边沿、回环）、`och_sync_trigger`（立即 / 在下一个 PPS / 取消）、`och_sync_clear`、`och_mcs_step`。`och_set_time_source` 增加 `OCH_TIME_SOURCE_SYNC`。收到 SYNC 沿时产生 `OCH_EVENT_SYNC_IN` 事件，`count` 是这一行代表的新沿数。
+
+MATLAB 工具箱通过 `omnicore.multiSync([dev1 dev2], ...)` 直接封装同一套多板同步流程（见 [MATLAB 工具箱](matlab.md#多板同步与-mcs)）。
 
 ## 限制
 

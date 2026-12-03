@@ -4,23 +4,22 @@ Since OCH 0.7.0, `och sync` and `och_multi_sync()` can synchronize several OmniC
 
 ## Two wiring options
 
-**Daisy chain (default, `--mode chain`)**: no external reference needed.
+![Multi-board sync wiring: daisy chain and common reference](images/multi-board-sync.svg)
 
-```text
-Master J13 REF_OUT ──> Slave1 J3 10M_EXT      Slave1 J13 ──> Slave2 J3 ...
-Master J9 TRIG ──> 1-to-N splitter ──┬──> Master J1 AD9361_SYNC
-                                     ├──> Slave1 J1
-                                     └──> Slave2 J1   (equal cable lengths on every branch)
-```
+**Daisy chain (default, `--mode chain`)**: no external reference needed. Connect `J13 REF_OUT` on each board to `J3 10M_EXT` on the next, and split the master's `J9 TRIG` through equal-length coax branches into `J1 AD9361_SYNC` on every board (including the master itself). The master runs free on its own 40 MHz; if a 10 MHz reference is connected to the master's `J3`, add `--master-ext-ref` and the whole chain follows it.
 
-The master runs free on its own 40 MHz. If 10 MHz is connected to the master's J3, add `--master-ext-ref` and the whole chain follows it.
+**Common reference (`--mode common`)**: feed a shared 10 MHz distribution and 1 PPS distribution (e.g. rubidium clock or GPSDO) into `J3` and `J6 PPS_EXT` on every board. When running AD9361 MCS, also loop each board's own `J9 TRIG` to its own `J1 AD9361_SYNC` with a short cable.
 
-**Common reference (`--mode common`)**: for example a rubidium clock or GPSDO with multiple outputs.
+### SMA connector quick reference
 
-```text
-10 MHz distribution ──> J3 on every board        PPS distribution ──> J6 PPS_EXT on every board
-For MCS: on each board, connect its own J9 to its own J1 with a short cable
-```
+| Connector | Direction | Signal | Role in sync |
+|---|---|---|---|
+| `J3` (`10M_EXT`) | Input | 10 MHz reference | Locks the on-board 40 MHz VCXO via ADF4002 (slaves in chain; all boards in common mode) |
+| `J13` (`REF_OUT`) | Output | 10 MHz (40 MHz ÷ 4) | Feeds the next board's `J3` in daisy-chain mode |
+| `J9` (`TRIG`) | Output | FPGA sync / PPS pulse | Fans out via splitter to all `J1` in chain mode; loops to own `J1` for MCS in common mode |
+| `J1` (`AD9361_SYNC`) | Input | AD9361 MCS / sync edge | Receives MCS pulses and latches `start_time` in chain mode |
+| `J6` (`PPS_EXT`) | Input | 1 PPS edge | Latches `start_time` and monitors lock in common mode |
+| `J10` / `J11` | Input | External TX / RX LO (2 × RF) | Optional: phase-align carrier LOs across boards ([Reference Clock](reference-lo.md)) |
 
 ## Commands
 
@@ -69,6 +68,8 @@ if (och_multi_sync(devs, 2, &a, r) != OCH_OK) puts(och_last_error());
 ```
 
 Single-board interfaces: `och_get_sync_status`, `och_set_sync` (REF_OUT, TRIG, pulse width, period, output edge, loopback), `och_sync_trigger` (immediately / on the next PPS / cancel), `och_sync_clear`, `och_mcs_step`. `och_set_time_source` gains `OCH_TIME_SOURCE_SYNC`. Each received SYNC edge produces an `OCH_EVENT_SYNC_IN` event, where `count` is the number of new edges that record stands for.
+
+In MATLAB, `omnicore.multiSync([dev1 dev2], ...)` wraps the same multi-board orchestration directly (see [MATLAB Toolbox](matlab.md#multi-board-sync-and-mcs)).
 
 ## Limitations
 

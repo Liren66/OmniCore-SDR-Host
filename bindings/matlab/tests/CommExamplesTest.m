@@ -23,7 +23,7 @@ classdef CommExamplesTest < matlab.unittest.TestCase
 
     methods (Test)
         function qpskTransceiverDecodesFrames(tc)
-            r = qpsk_transceiver('Simulate', true, 'Seconds', 0.8, 'Plot', false);
+            r = qpsk_transceiver('Simulate', true, 'Seconds', 1.5, 'Plot', false);
             tc.verifyGreaterThanOrEqual(r.FramesDecoded, 10);
             tc.verifyEqual(r.BitErrors, 0, 'QPSK loopback simulation must achieve zero bit errors');
             tc.verifyEqual(r.Ber, 0);

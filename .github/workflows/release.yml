@@ -1,7 +1,8 @@
 name: Release
 
-# Builds the Linux and macOS tarballs, the Windows installer (with an optional MATLAB toolbox task)
-# and the MATLAB toolbox zips omnicore-matlab-<version>-<glnxa64|maca64|win64>.zip.
+# Builds the Linux and macOS tarballs, the Windows installer (with an optional MATLAB toolbox task),
+# the per-platform MATLAB toolbox zips omnicore-matlab-<version>-<glnxa64|maca64|win64>.zip,
+# and the direct universal MATLAB Add-On installer OmniCoreSDR-<version>.mltbx.
 #   - Run workflow (Actions tab): files are attached to the run only, for testing; nothing is
 #     published.
 #   - Push a tag vX.Y.Z (equal to OCH_VERSION in include/omnicore/och.h): additionally creates a
@@ -325,17 +326,46 @@ jobs:
           name: omnicore-matlab-${{ env.VERSION }}-win64.zip
           path: download
           skip-decompress: true
+      - uses: matlab-actions/setup-matlab@v2
+        with:
+          release: R2023b
+      - name: Merge platform MATLAB zips and build universal .mltbx installer
+        run: |
+          mkdir -p stage-mltbx dist
+          for z in download/omnicore-matlab-${{ env.VERSION }}-glnxa64.zip \
+                   download/omnicore-matlab-${{ env.VERSION }}-maca64.zip \
+                   download/omnicore-matlab-${{ env.VERSION }}-win64.zip; do
+            unzip -oq "$z" -d stage-mltbx
+          done
+          for req in omnicore_mex.mexa64 libomnicore.so.1 \
+                     omnicore_mex.mexmaca64 libomnicore.1.dylib \
+                     omnicore_mex.mexw64 omnicore.dll libusbK.dll; do
+            test -f "stage-mltbx/omnicore-matlab/$req" || { echo "Missing $req in merged toolbox"; exit 1; }
+          done
+      - name: Package and verify OmniCoreSDR-${{ env.VERSION }}.mltbx
+        uses: matlab-actions/run-command@v2
+        with:
+          command: >-
+            addpath('bindings/matlab');
+            pkg = package_omnicore_mltbx(fullfile(pwd, 'stage-mltbx', 'omnicore-matlab'),
+            fullfile(pwd, 'dist', ['OmniCoreSDR-' getenv('VERSION') '.mltbx']),
+            'Version', getenv('VERSION'));
+            tb = matlab.addons.toolbox.installToolbox(pkg);
+            c = onCleanup(@() matlab.addons.toolbox.uninstallToolbox(tb));
+            v = omnicore.version(); assert(strcmp(v.Library, getenv('VERSION')));
+            addpath('bindings/matlab/tests');
+            assertSuccess(runtests({'OfflineTest', 'ExamplesTest'}));
       - name: Collect files and write SHA256SUMS
         run: |
-          mkdir dist
+          mkdir -p dist
           find download -type f \( -name 'OmniCoreHost-*' -o -name 'omnicore-matlab-*' \) -exec mv {} dist/ \;
           cd dist
-          test "$(ls | wc -l)" -eq 6 || { ls -l; echo "Expected 6 files"; exit 1; }
-          sha256sum OmniCoreHost-* omnicore-matlab-* > SHA256SUMS && cat SHA256SUMS
+          test "$(ls | wc -l)" -eq 7 || { ls -l; echo "Expected 7 files"; exit 1; }
+          sha256sum OmniCoreHost-* omnicore-matlab-* OmniCoreSDR-*.mltbx > SHA256SUMS && cat SHA256SUMS
       - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft \
             --title "OmniCore Host $VERSION" --notes "Draft built by CI. Test before publishing." \
-            dist/OmniCoreHost-* dist/omnicore-matlab-* dist/SHA256SUMS
+            dist/OmniCoreHost-* dist/omnicore-matlab-* dist/OmniCoreSDR-*.mltbx dist/SHA256SUMS
