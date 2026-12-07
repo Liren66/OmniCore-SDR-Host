@@ -16,7 +16,7 @@
 extern "C" {
 #endif
 #define OCH_ABI_VERSION 1u
-#define OCH_VERSION "1.0.2"
+#define OCH_VERSION "1.0.3"
 #define OCH_PPS_LOCK_TOLERANCE_PPM 1
 typedef struct och_device och_device;
 typedef struct och_stream och_stream;
@@ -483,7 +483,7 @@ OCH_API int och_flush(och_stream *, uint32_t timeout_ms);
 /* Sample counts are per channel. Layout: time-major interleaved channels.
  * sc16: signed I,Q left-aligned; fc32: normalized I,Q. In 8-bit wire mode,
  * sc16=sign8*256, fc32=sign8/128, packed12 expands with four zero low bits.
- * TX retains the high 8 bits after the existing 12-bit quantization.
+ * TX rounds ties to even and saturates to [-128, 127].
  * sc8 is signed I,Q bytes (8-bit wire mode only); other formats keep their sizes.
  * One producer per TX stream and one consumer per RX stream. RX/TX concurrent.
  * recv never combines epochs or discontinuities into one returned buffer. */

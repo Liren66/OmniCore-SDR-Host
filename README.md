@@ -44,7 +44,7 @@ Download a package from [Releases](https://github.com/Liren66/OmniCore-SDR-Host/
 <details>
 <summary><b>Windows 10/11 x64</b></summary>
 
-Run `OmniCoreHost-1.0.2-win64-setup.exe`. It installs to `C:\Program Files\OmniCore Host` and adds itself to PATH, with `och.exe`, the runtime libraries, headers, MinGW/MSVC import libraries, the CMake package config, examples, documentation, and a driver helper:
+Run `OmniCoreHost-1.0.3-win64-setup.exe`. It installs to `C:\Program Files\OmniCore Host` and adds itself to PATH, with `och.exe`, the runtime libraries, headers, MinGW/MSVC import libraries, the CMake package config, examples, documentation, and a driver helper:
 
 ```powershell
 och-driver check      # check only, does not modify the system
@@ -59,10 +59,10 @@ See [Windows Installation](packaging/windows/INSTALL_WINDOWS.txt) for driver det
 <summary><b>Linux x86_64</b></summary>
 
 ```bash
-tar -xzf OmniCoreHost-1.0.2-linux-x86_64.tar.gz
-sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-linux /opt/omnicore/1.0.2
-sudo ln -sfn /opt/omnicore/1.0.2/bin/och /usr/local/bin/och
-sudo install -m 0644 /opt/omnicore/1.0.2/share/omnicore/60-omnicore.rules /etc/udev/rules.d/
+tar -xzf OmniCoreHost-1.0.3-linux-x86_64.tar.gz
+sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-linux /opt/omnicore/1.0.3
+sudo ln -sfn /opt/omnicore/1.0.3/bin/och /usr/local/bin/och
+sudo install -m 0644 /opt/omnicore/1.0.3/share/omnicore/60-omnicore.rules /etc/udev/rules.d/
 sudo udevadm control --reload-rules
 ```
 
@@ -76,10 +76,10 @@ Needs the system `libusb-1.0-0`. See [Installing on Linux and macOS](docs/instal
 No driver or Homebrew needed (libusb is statically linked):
 
 ```bash
-tar -xzf OmniCoreHost-1.0.2-macos-universal.tar.gz
+tar -xzf OmniCoreHost-1.0.3-macos-universal.tar.gz
 xattr -dr com.apple.quarantine OmniCoreHost-macos   # Gatekeeper quarantines browser downloads
-sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-macos /opt/omnicore/1.0.2
-sudo ln -sfn /opt/omnicore/1.0.2/bin/och /usr/local/bin/och
+sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-macos /opt/omnicore/1.0.3
+sudo ln -sfn /opt/omnicore/1.0.3/bin/och /usr/local/bin/och
 ```
 
 </details>

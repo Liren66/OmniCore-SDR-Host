@@ -133,6 +133,10 @@ if (WIN32 OR APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux")
         add_subdirectory(bindings/common)
 
         # Offline tests: no device needed.
+        add_executable(codec_test tests/codec_test.cpp)
+        target_link_libraries(codec_test PRIVATE och_dsp)
+        add_test(NAME codec COMMAND codec_test)
+
         add_executable(frame_parser_test tests/frame_parser_test.cpp)
         target_link_libraries(frame_parser_test PRIVATE och_dsp)
         add_test(NAME frame_parser COMMAND frame_parser_test)

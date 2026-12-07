@@ -9,7 +9,7 @@ OmniCore Host（OCH）是 **OmniCoreSDR**（AD9361 + Zynq + CH32H417 USB 桥）�
 
 | 版本 | 平台 | 接口 | 许可证 |
 |---|---|---|---|
-| **1.0.2**（C ABI 1） | Windows 10/11 x64 · Linux x86_64 · macOS 12+（通用二进制） | 纯 C ABI + 仅头文件 C++ RAII 包装 | GPL-3.0-or-later |
+| **1.0.3**（C ABI 1） | Windows 10/11 x64 · Linux x86_64 · macOS 12+（通用二进制） | 纯 C ABI + 仅头文件 C++ RAII 包装 | GPL-3.0-or-later |
 
 [下载发布包](https://github.com/Liren66/OmniCore-SDR-Host/releases){ .md-button .md-button--primary }
 [安装](install.md){ .md-button }

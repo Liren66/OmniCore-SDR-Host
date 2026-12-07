@@ -25,8 +25,8 @@ namespace och::dsp {
     void pack_sc16(const std::int16_t *iq, std::uint8_t *wire, std::size_t complex_samples) noexcept;
     void pack_fc32(const float *iq, std::uint8_t *wire, std::size_t complex_samples) noexcept;
 
-    // Signed8 wire stores I[11:4], Q[11:4]. Conversion preserves the existing
-    // packed12/sc16/fc32 meanings; TX first quantizes to 12 bits, then drops 4 LSBs.
+    // Signed8 wire stores rounded/saturated 8-bit I/Q [-128, 127] (zero-extended
+    // in lower 4 bits on RX). TX packing rounds ties to even and saturates to [-128, 127].
     void unpack8_packed12(const std::uint8_t *, std::uint8_t *, std::size_t) noexcept;
     void pack8_packed12(const std::uint8_t *, std::uint8_t *, std::size_t) noexcept;
     void unpack8_sc16(const std::uint8_t *, std::int16_t *, std::size_t) noexcept;

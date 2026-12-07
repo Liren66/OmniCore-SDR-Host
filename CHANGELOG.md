@@ -2,6 +2,13 @@
 
 Features added in each release. For matching firmware versions see [Firmware Compatibility](docs/firmware-compatibility.md); for measured data see [Benchmarks](docs/benchmarks.md). The C ABI has been 1 throughout: new fields are always appended to the end of a struct or take over a previously reserved slot, and stay compatible with older callers through `struct_size`. New functions need a library that includes those exports.
 
+## 1.0.3 (2026-12-07)
+
+- **Symmetric round-half-to-even 8-bit TX IQ packing (`pack8_fc32`, `pack8_sc16`, `pack8_packed12`)**:
+  - Replaced floor truncation (`>> 4` / `>> 8`) in `src/dsp/codec.cpp` with explicit round-half-to-even quantization and saturation to `[-128, 127]`, eliminating the fixed `-15/32 LSB` (`-45.7 dBFS`) DC / LO carrier leakage bias on 8-bit TX transmissions.
+  - Added `codec_test` (`tests/codec_test.cpp`) verifying exact rounding, ties-to-even, saturation, NaN handling, and zero-DC symmetry across `fc32`, `sc16`, and `packed12`.
+  - Pair with FPGA firmware **[v2026.12.07](https://github.com/Liren66/OmniCore-SDR-Firmware/releases/tag/v2026.12.07)** (`CH32H417_IP` rev16 `round12to8`) for symmetric zero-DC 8-bit full duplex on both RX and TX (`-46.4 dBFS -> -89.0 dBFS` verified on hardware at `44 MS/s` and `0` faults at `61.44 MS/s` 2T2R 8-bit).
+
 ## 1.0.2 (2026-12-03)
 
 - **Framed RX ring block alignment (`Stream::ring_block_bytes`)**:

@@ -6,11 +6,12 @@
 
 OCH 0.6.0 起只支持成帧 USB 传输（每个 16 KiB 块带 16 B 头和样点时间），需要 Zynq 固件 [v2026.11.07](https://github.com/Liren66/OmniCore-SDR-Firmware/releases/tag/v2026.11.07) 及以上。打开设备时若 `system_info?` 不含 `transport=framed16k`，`och_open` 返回 `OCH_UNSUPPORTED`，提示加载 FPGA `CH32H417_IP` 1.3 与 `SDK_CMD_1.1`。
 
-当前版本 OCH 1.0.2 在常规 IQ 收发、多板同步与 FIR/时钟上与 1.0.1 / 0.9.x 兼容。只有[硬件跳频](hopping.md)（`och_hop_*`、`hop_sweep`、`hop_benchmark`）需要带 `hop=1` 能力的固件（`SDK_CMD_1.3_20261202_HOP` + `OC_HOP_ENGINE_AXI`），[UHSIF IDELAYE2 自动训练](cli.md#uhsif-idelaye2-自动训练)（`och uhsif-train`、`och_uhsif_*`）需要带 `uhsif_train=1` 且 FPGA `CH32H417_IP` 为 `0x01030002` 的固件；旧固件上这些调用返回 `OCH_UNSUPPORTED`。OCH 0.8.1+ 推荐使用固件 [v2026.11.08](https://github.com/Liren66/OmniCore-SDR-Firmware/releases/tag/v2026.11.08) 及以上（Zynq `SDK_CMD_1.2_20261107_SYNC` + CH32 桥接 1.0.1）。0.7.2、0.8.0、0.8.1 没有新的固件要求：0.7.2 增加 macOS 支持并重构核心，0.8.0 增加 SoapySDR 插件与 MATLAB 工具箱，两者都只调用公开 C 接口；0.8.1 只改进多板连接时 `och info` 与选板报错。
+当前版本 OCH 1.0.3 在常规 IQ 收发、多板同步与 FIR/时钟上与 1.0.2 / 1.0.1 / 0.9.x 兼容，并消除了 8-bit 发射打包直流/本振泄露偏置；配合固件 [v2026.12.07](https://github.com/Liren66/OmniCore-SDR-Firmware/releases/tag/v2026.12.07)（`CH32H417_IP` rev16）可同时消除 8-bit 接收截断直流尖峰。只有[硬件跳频](hopping.md)（`och_hop_*`、`hop_sweep`、`hop_benchmark`）需要带 `hop=1` 能力的固件（`SDK_CMD_1.3_20261202_HOP` + `OC_HOP_ENGINE_AXI`），[UHSIF IDELAYE2 自动训练](cli.md#uhsif-idelaye2-自动训练)（`och uhsif-train`、`och_uhsif_*`）需要带 `uhsif_train=1` 且 FPGA `CH32H417_IP` 为 `0x01030002` 的固件；旧固件上这些调用返回 `OCH_UNSUPPORTED`。OCH 0.8.1+ 推荐使用固件 [v2026.11.08](https://github.com/Liren66/OmniCore-SDR-Firmware/releases/tag/v2026.11.08) 及以上（Zynq `SDK_CMD_1.2_20261107_SYNC` + CH32 桥接 1.0.1）。0.7.2、0.8.0、0.8.1 没有新的固件要求：0.7.2 增加 macOS 支持并重构核心，0.8.0 增加 SoapySDR 插件与 MATLAB 工具箱，两者都只调用公开 C 接口；0.8.1 只改进多板连接时 `och info` 与选板报错。
 
 | OCH | Zynq 固件（BOOT.bin） | FPGA `CH32H417_IP` | SDK 标识 | CH32 桥接 |
 |---|---|---|---|---|
-| **1.0.2** | 同 1.0.1 | 1.3（`0x01030001`；`uhsif_train` 需 `0x01030002`） | `SDK_CMD_1.2_20261107_SYNC`；跳频/UHSIF 训练用 `SDK_CMD_1.3_20261202_HOP` | **1.0.1**（1.0.0 仍可用） |
+| **1.0.3** | 同 1.0.2（8-bit 零偏置收发推荐 v2026.12.07） | 1.3（`0x01030001`；`uhsif_train` 需 `0x01030002`；rev16 支持 `round12to8`） | `SDK_CMD_1.2_20261107_SYNC`；跳频/UHSIF 训练用 `SDK_CMD_1.3_20261202_HOP` | **1.0.1**（1.0.0 仍可用） |
+| 1.0.2 | 同 1.0.1 | 1.3（`0x01030001`；`uhsif_train` 需 `0x01030002`） | `SDK_CMD_1.2_20261107_SYNC`；跳频/UHSIF 训练用 `SDK_CMD_1.3_20261202_HOP` | **1.0.1**（1.0.0 仍可用） |
 | 1.0.1 | 同 0.9.1；UHSIF 训练需要 `uhsif_train=1` | 1.3（`0x01030001`；`uhsif_train` 需 `0x01030002`） | `SDK_CMD_1.2_20261107_SYNC`；跳频/UHSIF 训练用 `SDK_CMD_1.3_20261202_HOP` | **1.0.1**（1.0.0 仍可用） |
 | 0.9.1 | 同 0.9.0 | 1.3（`0x01030001`） | `SDK_CMD_1.2_20261107_SYNC`；跳频用 `SDK_CMD_1.3_20261202_HOP` | **1.0.1**（1.0.0 仍可用） |
 | 0.9.0 | 同 0.8.1；硬件跳频需要 `SDK_CMD_1.3_20261202_HOP`（FPGA 带 OC_HOP_ENGINE_AXI 1.0） | 1.3（`0x01030001`） | `SDK_CMD_1.2_20261107_SYNC`；跳频用 `SDK_CMD_1.3_20261202_HOP` | **1.0.1**（1.0.0 仍可用） |

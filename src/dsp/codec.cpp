@@ -188,6 +188,40 @@ namespace och::dsp {
                     static_cast<unsigned>(quantize(p[2 * k + 1])) & 4095u, out + 3 * k);
     }
 
+    namespace {
+
+        inline std::uint8_t round12to8_unsigned(unsigned u12) noexcept {
+            const int hi = static_cast<int>(static_cast<std::int8_t>((u12 >> 4) & 0xFFu));
+            const unsigned lo = u12 & 15u;
+            const bool inc = (lo > 8u) || ((lo == 8u) && ((hi & 1) != 0));
+            return static_cast<std::uint8_t>(static_cast<std::int8_t>((inc && hi != 127) ? (hi + 1) : hi));
+        }
+
+        inline std::uint8_t round16to8(std::int16_t v16) noexcept {
+            const unsigned u = static_cast<std::uint16_t>(v16);
+            const int hi = static_cast<int>(static_cast<std::int8_t>(u >> 8));
+            const unsigned lo = u & 255u;
+            const bool inc = (lo > 128u) || ((lo == 128u) && ((hi & 1) != 0));
+            return static_cast<std::uint8_t>(static_cast<std::int8_t>((inc && hi != 127) ? (hi + 1) : hi));
+        }
+
+        inline std::uint8_t quantize_s8(float value) noexcept {
+            if (std::isnan(value)) return 0;
+            if (value >= 127.0f / 128.0f) return static_cast<std::uint8_t>(127);
+            if (value <= -1.0f) return static_cast<std::uint8_t>(static_cast<std::int8_t>(-128));
+            const float scaled = value * 128.0f;
+            int whole = static_cast<int>(scaled);
+            const float fraction = scaled - static_cast<float>(whole);
+            if (fraction > 0.5f || (fraction == 0.5f && (whole & 1) != 0)) {
+                if (whole < 127) ++whole;
+            } else if (fraction < -0.5f || (fraction == -0.5f && (whole & 1) != 0)) {
+                if (whole > -128) --whole;
+            }
+            return static_cast<std::uint8_t>(static_cast<std::int8_t>(whole));
+        }
+
+    } // namespace
+
     void unpack8_packed12(const std::uint8_t *p, std::uint8_t *out, std::size_t n) noexcept {
         for (std::size_t k = 0; k < n; ++k) {
             out[3 * k] = p[2 * k];
@@ -197,8 +231,10 @@ namespace och::dsp {
     }
     void pack8_packed12(const std::uint8_t *p, std::uint8_t *out, std::size_t n) noexcept {
         for (std::size_t k = 0; k < n; ++k) {
-            out[2 * k] = p[3 * k];
-            out[2 * k + 1] = static_cast<std::uint8_t>((p[3 * k + 1] << 4) | (p[3 * k + 2] >> 4));
+            const unsigned i12 = (static_cast<unsigned>(p[3 * k]) << 4) | (p[3 * k + 1] >> 4);
+            const unsigned q12 = ((static_cast<unsigned>(p[3 * k + 1]) & 15u) << 8) | p[3 * k + 2];
+            out[2 * k] = round12to8_unsigned(i12);
+            out[2 * k + 1] = round12to8_unsigned(q12);
         }
     }
     void unpack8_sc16(const std::uint8_t *p, std::int16_t *out, std::size_t n) noexcept {
@@ -206,15 +242,13 @@ namespace och::dsp {
             out[k] = static_cast<std::int16_t>((p[k] < 128 ? int(p[k]) : int(p[k]) - 256) * 256);
     }
     void pack8_sc16(const std::int16_t *p, std::uint8_t *out, std::size_t n) noexcept {
-        for (std::size_t k = 0; k < 2 * n; ++k)
-            out[k] = static_cast<std::uint8_t>(static_cast<std::uint16_t>(p[k]) >> 8);
+        for (std::size_t k = 0; k < 2 * n; ++k) out[k] = round16to8(p[k]);
     }
     void unpack8_fc32(const std::uint8_t *p, float *out, std::size_t n) noexcept {
         for (std::size_t k = 0; k < 2 * n; ++k) out[k] = (p[k] < 128 ? int(p[k]) : int(p[k]) - 256) / 128.0f;
     }
     void pack8_fc32(const float *p, std::uint8_t *out, std::size_t n) noexcept {
-        for (std::size_t k = 0; k < 2 * n; ++k)
-            out[k] = static_cast<std::uint8_t>((static_cast<unsigned>(quantize(p[k])) & 4095u) >> 4);
+        for (std::size_t k = 0; k < 2 * n; ++k) out[k] = quantize_s8(p[k]);
     }
 
 } // namespace och::dsp

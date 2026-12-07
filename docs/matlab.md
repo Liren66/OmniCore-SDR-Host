@@ -22,7 +22,7 @@ The releases page provides **`OmniCoreSDR-<version>.mltbx`** (a single universal
 - Double-click **`OmniCoreSDR-<version>.mltbx`** from MATLAB's Current Folder browser (or install from the MATLAB Command Window):
 
 ```matlab
-matlab.addons.toolbox.installToolbox('OmniCoreSDR-1.0.2.mltbx');
+matlab.addons.toolbox.installToolbox('OmniCoreSDR-1.0.3.mltbx');
 omnicore.version()                         % Library and Header versions match
 omnicore.findDevices()                     % list connected devices
 ```
