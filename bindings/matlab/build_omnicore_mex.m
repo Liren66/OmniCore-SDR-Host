@@ -76,5 +76,6 @@ copyfile(fullfile(here, 'examples'), fullfile(out, 'examples'));
 copyfile(fullfile(here, 'doc'), fullfile(out, 'doc'));
 copyfile(fullfile(here, 'info.xml'), out);
 copyfile(fullfile(here, 'README.md'), out);
+copyfile(fullfile(here, 'README.zh-CN.md'), out);
 fprintf('OmniCore MEX gateway staged in %s\n  addpath(''%s'')\n', out, out);
 end

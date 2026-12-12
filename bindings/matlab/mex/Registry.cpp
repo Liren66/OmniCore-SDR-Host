@@ -109,6 +109,16 @@ DeviceSession &Registry::device(uint64_t id) const {
     return *it->second.session;
 }
 
+bool Registry::find_info(const std::string &serial, och_device_info &out) const {
+    for (const auto &kv : devices_) {
+        if (kv.second.session && kv.second.session->serial() == serial) {
+            out = kv.second.session->info();
+            return true;
+        }
+    }
+    return false;
+}
+
 void Registry::update_lock() {
     const bool want = !devices_.empty();
     if (want == locked_) return;

@@ -17,11 +17,13 @@ classdef OfflineTest < matlab.unittest.TestCase
         end
 
         function listReturnsStructArray(tc)
-            d = omnicore.findDevices();
-            tc.verifyTrue(isstruct(d));
-            tc.verifyEqual(size(d, 2), 1);
-            tc.verifyTrue(all(isfield(d, {'Serial', 'Name', 'Firmware', 'UsbDriver', 'UsbSpeedMbps', ...
-                                          'RxChannelCount', 'TxChannelCount'})));
+            for args = {{}, {'Probe', false}}
+                d = omnicore.findDevices(args{1}{:});
+                tc.verifyTrue(isstruct(d));
+                tc.verifyEqual(size(d, 2), 1);
+                tc.verifyTrue(all(isfield(d, {'Serial', 'Name', 'Firmware', 'UsbDriver', 'UsbSpeedMbps', ...
+                                              'RxChannelCount', 'TxChannelCount'})));
+            end
         end
 
         function unknownCommand(tc)

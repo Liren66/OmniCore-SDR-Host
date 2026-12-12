@@ -2,16 +2,19 @@
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>omnicore.findDevices - OmniCoreSDR</title><link rel="stylesheet" href="../omnicore.css"></head>
 <body>
-<div class="crumbs"><a href="index.html">OmniCoreSDR for MATLAB</a> › <a href="functions.html">函数和类</a> › omnicore.findDevices</div>
+<div class="crumbs"><a href="index.html">OmniCoreSDR for MATLAB</a> › <a href="functions.html">函数和类</a> › omnicore.findDevices · <a href="../omnicore.findDevices.html">English</a></div>
 <h1>omnicore.findDevices</h1>
 <p class="purpose">列出已连接的 OmniCoreSDR 设备</p>
 
 <h2>语法</h2>
 <p class="syntax">devices = omnicore.findDevices()</p>
+<p class="syntax">devices = omnicore.findDevices('Probe', tf)</p>
 
 <h2>说明</h2>
 <div class="desc"><div class="syntax">devices = omnicore.findDevices()</div>
-<p>返回 N × 1 结构体数组，按序列号排序；没有设备时为 0 × 1。已被打开的设备（本程序或其他程序）也会列出。</p></div>
+<p>返回 N × 1 结构体数组，按序列号排序；没有设备时为 0 × 1。当前 MATLAB 会话中已打开的设备直接复用缓存的设备信息（不会中断收发流）；未打开的设备会进行一次快速只读探测，直接填充 <code>Firmware</code>（固件版本）和 <code>UsbSpeedMbps</code>（USB 链路速率）。若设备正被其他进程占用或处于 Bootloader 模式，探测会静默回退为空 <code>Firmware</code> 与 <code>0</code> 速率而不会报错。</p></div>
+<div class="desc"><div class="syntax">devices = omnicore.findDevices('Probe', false)</div>
+<p>仅执行快速的 USB 描述符枚举，不打开未连接设备（未打开设备的 <code>Firmware</code> 为空、<code>UsbSpeedMbps</code> 为 <code>0</code>）。</p></div>
 
 <h2>示例</h2>
 <pre><code>d = omnicore.findDevices();
@@ -20,12 +23,16 @@ for k = 1:numel(d)
 end
 dev = omnicore.Device(d(1).Serial);</code></pre>
 
+<h2>输入参数</h2>
+<dl class="args"><dt>'Probe' <span class="type">逻辑标量（默认 true）</span></dt>
+<dd>是否对未打开设备进行一次快速只读查询以填充 <code>Firmware</code> 与 <code>UsbSpeedMbps</code>。</dd></dl>
+
 <h2>输出参数</h2>
 <dl class="args"><dt>devices <span class="type">结构体数组</span></dt><dd>
 <table>
 <tr><td><code>Serial</code></td><td>序列号，用于 <code>omnicore.Device(serial)</code></td></tr>
 <tr><td><code>Name</code>, <code>Firmware</code></td><td>名称、固件版本</td></tr>
-<tr><td><code>UsbDriver</code>, <code>UsbSpeedMbps</code></td><td>USB 驱动、链路速度</td></tr>
+<tr><td><code>UsbDriver</code>, <code>UsbSpeedMbps</code></td><td>USB 驱动、链路速度（USB 3.x 为 <code>5000</code>，USB 2.0 为 <code>480</code>）</td></tr>
 <tr><td><code>RxChannelCount</code>, <code>TxChannelCount</code></td><td>通道数</td></tr>
 </table></dd></dl>
 

@@ -85,17 +85,28 @@ classdef ExamplesTest < matlab.unittest.TestCase
 
         function docPagesExist(tc)
             for topic = {'', 'Device', 'omnicore.RxStream', 'receive', 'setTime', 'examples', 'errors', ...
-                         'fir', 'clock', 'hopping', 'multiSync', 'firmware', 'power'}
-                if isempty(topic{1})
-                    f = omnicore.doc();
-                else
-                    f = omnicore.doc(topic{1});
+                         'fir', 'clock', 'hopping', 'multiSync', 'firmware', 'power', 'findDevices', 'doc'}
+                for lang = {'en', 'zh'}
+                    if isempty(topic{1})
+                        f = omnicore.doc(lang{1});
+                    else
+                        f = omnicore.doc(topic{1}, lang{1});
+                    end
+                    tc.verifyEqual(exist(f, 'file'), 2, [topic{1} ' (' lang{1} ')']);
+                    html = fileread(f);
+                    if strcmp(lang{1}, 'en')
+                        tc.verifyFalse(isempty(regexp(html, '<div class="crumbs">.*href="zh-CN/[^"]*">[^<]+</a></div>', 'once')), f);
+                    else
+                        tc.verifyFalse(isempty(regexp(html, '<div class="crumbs">.*href="\.\./[^"]*">English</a></div>', 'once')), f);
+                    end
                 end
-                tc.verifyEqual(exist(f, 'file'), 2, topic{1});
-                [d, nm, ext] = fileparts(f);
-                tc.verifyEqual(exist(fullfile(d, 'zh-CN', [nm ext]), 'file'), 2, ['zh-CN/' nm ext]);
             end
+            tc.verifyEqual(exist(omnicore.doc(), 'file'), 2);
+            tc.verifyEqual(omnicore.doc('Language', 'zh'), omnicore.doc('index', 'zh'));
+            tc.verifyEqual(omnicore.doc('examples', 'Language', 'zh'), omnicore.doc('examples', 'zh'));
+            tc.verifyEqual(omnicore.doc('zh'), omnicore.doc('index', 'zh'));
             tc.verifyError(@() omnicore.doc('no_such_page'), 'omnicore:InvalidArgument');
+            tc.verifyError(@() omnicore.doc('examples', 'fr'), 'omnicore:InvalidArgument');
             tc.verifyEqual(exist(fullfile(fileparts(which('omnicore_mex')), 'info.xml'), 'file'), 2);
         end
     end

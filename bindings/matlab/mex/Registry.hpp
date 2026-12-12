@@ -35,6 +35,7 @@ namespace omnicore_mex {
         void shutdown();
 
         DeviceSession &device(uint64_t id) const;
+        bool find_info(const std::string &serial, och_device_info &out) const;
         size_t size() const { return devices_.size(); }
 
         uint64_t create_rx(uint64_t device_id, const RxOptions &options);

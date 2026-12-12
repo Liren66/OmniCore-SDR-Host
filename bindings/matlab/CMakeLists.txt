@@ -108,7 +108,7 @@ endif ()
 # OmniCore Host runtime library next to the MEX file.
 install(TARGETS omnicore_mex DESTINATION matlab COMPONENT matlab)
 install(DIRECTORY +omnicore examples doc DESTINATION matlab COMPONENT matlab)
-install(FILES README.md info.xml DESTINATION matlab COMPONENT matlab)
+install(FILES README.md README.zh-CN.md info.xml DESTINATION matlab COMPONENT matlab)
 if (WIN32)
     install(FILES $<TARGET_FILE:OmniCore::omnicore> $<TARGET_FILE_DIR:OmniCore::omnicore>/libusbK.dll
             DESTINATION matlab COMPONENT matlab)

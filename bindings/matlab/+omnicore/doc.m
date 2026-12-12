@@ -1,21 +1,31 @@
-function file = doc(topic)
+function file = doc(varargin)
 %DOC Open the OmniCoreSDR documentation in the help browser.
-%   omnicore.doc opens the start page. omnicore.doc(TOPIC) opens the page for a class, function,
-%   method or topic, for example 'Device', 'omnicore.RxStream', 'receive', 'setTime',
-%   'examples', 'errors', 'streaming', 'time', 'formats' or 'simulink' (case-insensitive).
+%   omnicore.doc opens the start page using the current MATLAB UI language
+%   (Simplified Chinese when MATLAB runs in a zh locale, otherwise English).
+%   omnicore.doc(TOPIC) opens the page for a class, function, method or
+%   topic, for example 'Device', 'omnicore.RxStream', 'receive', 'setTime',
+%   'examples', 'errors', 'streaming', 'time', 'formats' or 'simulink'
+%   (case-insensitive).
+%   omnicore.doc('zh') / omnicore.doc('en') opens the start page in Chinese
+%   or English.
+%   omnicore.doc(TOPIC, LANG) or omnicore.doc(..., 'Language', LANG) selects
+%   'auto', 'en', or 'zh'.
 %   FILE = omnicore.doc(...) returns the page's file name without opening it.
 %
-%   With the toolbox folder on the MATLAB path the pages are also listed under Supplemental
-%   Software on the help browser's start page (registered by info.xml).
+%   With the toolbox folder on the MATLAB path the pages are also listed under
+%   Supplemental Software on the help browser's start page (registered by
+%   info.xml).
 %
 %   See also omnicore.Device, omnicore.findDevices.
 
+[topic, lang] = parse_args(varargin{:});
 root = fullfile(fileparts(fileparts(mfilename('fullpath'))), 'doc');
-page = 'index.html';
-if nargin > 0
-    page = page_for(lower(char(topic)));
+page = page_for(topic);
+if strcmp(lang, 'zh')
+    target = fullfile(root, 'zh-CN', page);
+else
+    target = fullfile(root, page);
 end
-target = fullfile(root, page);
 if ~exist(target, 'file')
     error('omnicore:InvalidArgument', 'No OmniCoreSDR documentation at %s', target);
 end
@@ -24,6 +34,62 @@ if nargout > 0
     return
 end
 web(target, '-helpbrowser');
+end
+
+function [topic, lang] = parse_args(varargin)
+topic = '';
+langOpt = 'auto';
+args = varargin;
+if numel(args) >= 2 && is_text(args{end-1}) && strcmpi(char(args{end-1}), 'Language')
+    langOpt = require_text(args{end}, 'Language');
+    args = args(1:end-2);
+end
+if numel(args) == 1
+    arg1 = require_text(args{1}, 'topic');
+    if isempty(args) || (~isempty(arg1) && is_lang_token(arg1) && numel(varargin) == 1)
+        langOpt = arg1;
+    else
+        topic = lower(arg1);
+    end
+elseif numel(args) == 2 && numel(varargin) == 2
+    topic = lower(require_text(args{1}, 'topic'));
+    langOpt = require_text(args{2}, 'language');
+elseif numel(args) > 1
+    error('omnicore:InvalidArgument', 'Usage: omnicore.doc([topic], [lang]) or omnicore.doc(..., ''Language'', ''auto|en|zh'')');
+end
+lang = normalize_lang(langOpt);
+end
+
+function tf = is_text(v)
+tf = (ischar(v) && (isrow(v) || isempty(v))) || (isstring(v) && isscalar(v));
+end
+
+function s = require_text(v, name)
+if ~is_text(v)
+    error('omnicore:InvalidArgument', '%s must be a character vector or string scalar', name);
+end
+s = char(v);
+end
+
+function tf = is_lang_token(s)
+tf = any(strcmpi(s, {'auto', 'en', 'en-us', 'en_us', 'english', 'zh', 'zh-cn', 'zh_cn', 'cn', 'chinese'}));
+end
+
+function lang = normalize_lang(s)
+s = lower(s);
+if strcmp(s, 'auto')
+    if strncmpi(get(0, 'Language'), 'zh', 2)
+        lang = 'zh';
+    else
+        lang = 'en';
+    end
+elseif any(strcmp(s, {'zh', 'zh-cn', 'zh_cn', 'cn', 'chinese'}))
+    lang = 'zh';
+elseif any(strcmp(s, {'en', 'en-us', 'en_us', 'english'}))
+    lang = 'en';
+else
+    error('omnicore:InvalidArgument', 'Unsupported documentation language ''%s''; use ''auto'', ''en'', or ''zh''', s);
+end
 end
 
 function page = page_for(topic)

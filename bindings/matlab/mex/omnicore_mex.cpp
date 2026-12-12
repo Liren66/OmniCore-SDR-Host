@@ -250,7 +250,7 @@ namespace {
         mexEvalString("drawnow('limitrate');");
     }
 
-    mxArray *device_list() {
+    mxArray *device_list(bool probe) {
         size_t count = 0;
         check(och_list(nullptr, 0, &count), "list");
         std::vector<och_device_info> devices(count, och_struct<och_device_info>());
@@ -263,7 +263,26 @@ namespace {
                                 "UsbSpeedMbps", "RxChannelCount", "TxChannelCount"};
         mxArray *out = mxCreateStructMatrix(devices.size(), 1, 7, fields);
         for (size_t i = 0; i < devices.size(); ++i) {
-            const auto &d = devices[i];
+            auto d = devices[i];
+            if (probe && d.serial[0] && (!d.firmware[0] || d.usb_speed_mbps == 0)) {
+                och_device_info full = och_struct<och_device_info>();
+                bool have = Registry::instance().find_info(d.serial, full);
+                if (!have) {
+                    och_device *tmp = nullptr;
+                    if (och_open(d.serial, &tmp) == OCH_OK && tmp) {
+                        if (och_get_info(tmp, &full) == OCH_OK) have = true;
+                        och_close(tmp);
+                    }
+                }
+                if (have) {
+                    std::memcpy(d.firmware, full.firmware, sizeof(d.firmware));
+                    d.usb_speed_mbps = full.usb_speed_mbps;
+                    if (full.name[0]) std::memcpy(d.name, full.name, sizeof(d.name));
+                    if (full.driver[0]) std::memcpy(d.driver, full.driver, sizeof(d.driver));
+                    if (full.rx_channels) d.rx_channels = full.rx_channels;
+                    if (full.tx_channels) d.tx_channels = full.tx_channels;
+                }
+            }
             mxSetField(out, i, "Serial", make_string(d.serial));
             mxSetField(out, i, "Name", make_string(d.name));
             mxSetField(out, i, "Firmware", make_string(d.firmware));
@@ -288,7 +307,8 @@ namespace {
                               .add("Abi", make_double(OCH_ABI_VERSION))
                               .build();
         } else if (command == "list") {
-            plhs[0] = device_list();
+            const bool probe = nrhs >= 2 ? to_bool(prhs[1], "Probe") : true;
+            plhs[0] = device_list(probe);
         } else if (command == "open") {
             const std::string serial = nrhs > 1 ? to_string(prhs[1], "serial") : std::string();
             const ConfigRequest request = to_request(nrhs > 2 ? prhs[2] : nullptr);
