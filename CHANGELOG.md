@@ -2,6 +2,15 @@
 
 Features added in each release. For matching firmware versions see [Firmware Compatibility](docs/firmware-compatibility.md); for measured data see [Benchmarks](docs/benchmarks.md). The C ABI has been 1 throughout: new fields are always appended to the end of a struct or take over a previously reserved slot, and stay compatible with older callers through `struct_size`. New functions need a library that includes those exports.
 
+## 1.0.4 (2026-12-13)
+
+- **MATLAB `omnicore.findDevices()` firmware & link speed probing**:
+  - `omnicore.findDevices()` now directly populates `Firmware` and `UsbSpeedMbps`: when a device is already open in the current MATLAB session it reuses cached session info via `Registry::find_info` with zero stream disruption; otherwise it performs a non-fatal read-only `och_open` / `och_get_info` / `och_close` probe (falling back silently to empty `''` / `0` if held by another process or in bootloader mode).
+  - Added optional `'Probe', false` argument for fast USB descriptor enumeration without opening unopened devices.
+- **Complete Chinese MATLAB documentation & bidirectional EN/ZH switcher**:
+  - Updated `omnicore.doc` to auto-detect Chinese MATLAB UI locales (`'Language', 'auto'` default) and accept explicit `'zh'` / `'en'` arguments (`omnicore.doc('zh')`, `omnicore.doc('examples', 'zh')`, `omnicore.doc(..., 'Language', lang)`).
+  - Added clickable `简体中文` / `English` breadcrumb switcher links across all 27 English and 27 Chinese MATLAB HTML reference pages, a full Simplified Chinese TOC tree in `bindings/matlab/doc/helptoc.xml`, and `bindings/matlab/README.zh-CN.md`.
+
 ## 1.0.3 (2026-12-07)
 
 - **Symmetric round-half-to-even 8-bit TX IQ packing (`pack8_fc32`, `pack8_sc16`, `pack8_packed12`)**:
