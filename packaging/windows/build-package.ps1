@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory=$true)][string]$StageDir,
-    [string]$Version='1.0.4',
+    [string]$Version='1.1.0',
     [string]$OutputDir='',
     [string]$InnoCompiler=''
 )

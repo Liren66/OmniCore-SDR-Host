@@ -82,7 +82,32 @@ int main() {
         ConfigRequest b;
         b.iq_bits = 8;
         b.tx_channels = std::vector<double>{0};
-        expect(error(b) == "iq_bits 8 needs rx_channels and tx_channels (0, 1)", "8-bit channel hint");
+        std::vector<std::string> wb;
+        const och_config cb = apply(defaults(), b, names, wb);
+        expect(cb.usb_iq_bits == 8 && cb.rx_mask == 3 && cb.tx_mask == 1, "8-bit preserves 2R1T");
+        ConfigRequest oc;
+        oc.sample_rate = 122.88e6;
+        expect(error(oc) == "sample_rate above 61.44 MHz requires single-channel 1R1T mode (at most one rx_channels and one tx_channels)",
+               "overclock rejected with dual channels");
+        oc.rx_channels = std::vector<double>{0};
+        oc.tx_channels = std::vector<double>{0};
+        oc.iq_bits = 8;
+        const och_config coc = apply(defaults(), oc, names, wb);
+        expect(coc.sample_rate == 122880000 && coc.rx_mask == 1 && coc.tx_mask == 1 && coc.usb_iq_bits == 8,
+               "overclock 122.88M 1T1R IQ8 accepted");
+        ConfigRequest add_ch;
+        add_ch.rx_channels = std::vector<double>{0, 1};
+        expect(
+            [&] {
+                std::vector<std::string> w2;
+                try {
+                    apply(coc, add_ch, names, w2);
+                } catch (const ConfigError &) {
+                    return true;
+                }
+                return false;
+            }(),
+            "adding second channel rejected while overclocked");
     }
     { // A lowered gain is a plain message; the binding decides how to warn.
         ConfigRequest r;

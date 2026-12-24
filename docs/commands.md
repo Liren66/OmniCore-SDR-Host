@@ -82,7 +82,7 @@ TX1 and TX2 each have two tones, and all 12 properties support get/set. Frequenc
 
 ## Clocks, system, and USB
 
-`och get usb.iq-bits` / `och set usb.iq-bits 8|12` map to `iq_format?` / `iq_format=8|12`. 8-bit needs a matching SDK/FPGA, both RX/TX masks set to 3, and the USB TX source; both directions must be fully stopped before changing the format. Normal streams coordinate this setting automatically with `--iq-bits 8`. See [8-bit extension](iq8.md).
+`och get usb.iq-bits` / `och set usb.iq-bits 8|12` map to `iq_format?` / `iq_format=8|12`. On FPGA `CH32H417_IP 0x01030003+` (`iq8_all_modes=1`), 8-bit works on all channel combinations (`1R/1T/2R/2T/1T1R/2R1T/2T1R/2T2R`); legacy bitstreams (`iq8_2t2r=1` only) require both RX/TX masks set to 3 and the USB TX source. Both directions must be fully stopped before changing the format. Normal streams coordinate this setting automatically with `--iq-bits 8`. See [8-bit extension](iq8.md).
 
 | Canonical name | Operation | Arguments and meaning | SDK name |
 |---|---|---|---|

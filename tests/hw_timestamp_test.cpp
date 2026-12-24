@@ -74,7 +74,7 @@ int main(int argc, char **argv) {
     auto h0 = std::chrono::steady_clock::now();
     std::printf("  version=0x%08x valid=%u now=%" PRIu64 " tick_rate=%u\n", t0.fpga_version, t0.valid, t0.now,
                 t0.tick_rate);
-    CHECK(t0.capable && t0.valid && t0.fpga_version == 0x01030001u, "time status after set");
+    CHECK(t0.capable && t0.valid && t0.fpga_version >= 0x01030001u, "time status after set");
     CHECK(t0.now >= 1000000 && t0.now < 1000000 + fs / 2, "time after set_time(1e6) = %" PRIu64, t0.now);
     sleep_ms(1000);
     auto t1 = get_time(d);

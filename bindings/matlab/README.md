@@ -2,7 +2,7 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-Use OmniCoreSDR directly from MATLAB R2018a and later: capture, transmit, timed RX/TX, full duplex, AD9361 hardware FIR & clock chains, FPGA Fastlock frequency hopping, multi-board sync/MCS, System objects, Simulink, and CH32 bridge firmware utilities. The core API requires no toolboxes. See `docs/matlab.md` in the OmniCore Host documentation for the full guide.
+Use OmniCoreSDR directly from MATLAB R2018a and later: capture, transmit, timed RX/TX, full duplex, **all-mode 8-bit USB IQ**, **122.88 MSPS 1R1T overclock** (FPGA `0x01030003+`), AD9361 hardware FIR & clock chains, FPGA Fastlock frequency hopping, multi-board sync/MCS, System objects, Simulink, and CH32 bridge firmware utilities. The core API requires no toolboxes. See `docs/matlab.md` in the OmniCore Host documentation for the full guide.
 
 ## Installation (release package)
 

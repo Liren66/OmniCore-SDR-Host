@@ -29,11 +29,11 @@ namespace {
         require(c.struct_size == sizeof c, OCH_INVALID, "och_config ABI size mismatch");
         require(c.usb_iq_bits == 0 || c.usb_iq_bits == 12 || c.usb_iq_bits == 8, OCH_INVALID,
                 "usb_iq_bits must be 0 (default), 12 or 8");
-        require(iq_bits(c) != 8 || (c.rx_mask == 3 && c.tx_mask == 3), OCH_INVALID,
-                "8-bit USB IQ requires rx_mask=tx_mask=3");
-        require(c.sample_rate > 0 && c.sample_rate <= 61440000 && c.rx_mask <= 3 && c.tx_mask <= 3 &&
+        require(c.sample_rate > 0 && c.sample_rate <= 122880000 && c.rx_mask <= 3 && c.tx_mask <= 3 &&
                         (c.rx_mask || c.tx_mask),
                 OCH_INVALID, "invalid rate/channel masks");
+        require(c.sample_rate <= 61440000 || (c.rx_mask != 3 && c.tx_mask != 3), OCH_INVALID,
+                "sample rates above 61.44 MSPS require single-channel 1R1T mode");
         require(c.rx_frequency >= 70000000 && c.rx_frequency <= 6000000000ULL && c.tx_frequency >= 70000000 &&
                         c.tx_frequency <= 6000000000ULL,
                 OCH_INVALID, "RF frequency must be 70 MHz..6 GHz");
@@ -91,7 +91,7 @@ namespace {
         const auto expected = std::to_string(bits);
         require(fields["iq_format"] == expected && fields["requested"] == expected && fields["applied"] == expected &&
                         fields["cfg_busy"] == "0" && fields["cfg_error"] == "0" && fields["verified"] == "1" &&
-                        fields["scope"] == "2tx2rx" &&
+                        (fields["scope"] == "all" || fields["scope"] == "2tx2rx") &&
                         (fields["supported"] == "12,8" || (bits == 12 && fields["supported"] == "12")),
                 OCH_PROTOCOL, "IQ wire format readback mismatch; configure again before streaming");
     }
@@ -111,8 +111,16 @@ void Device::configure(const och_config &requested) {
     if (configured && same(c, config)) return;
     if (iq_bits(c) == 8) {
         require_capability("iq_format");
-        require(supports_capability("iq8_2t2r"), OCH_UNSUPPORTED,
-                "8-bit USB IQ requires iq8_2t2r=1: load the matching IQ8 FPGA bitstream (CH32H417_IP 1.1) and updated SDK");
+        if (c.rx_mask == 3 && c.tx_mask == 3)
+            require(supports_capability("iq8_2t2r"), OCH_UNSUPPORTED,
+                    "8-bit USB IQ requires iq8_2t2r=1: load the matching IQ8 FPGA bitstream (CH32H417_IP 1.1+) and updated SDK");
+        else
+            require(supports_capability("iq8_all_modes"), OCH_UNSUPPORTED,
+                    "8-bit USB IQ on non-2T2R channel modes requires iq8_all_modes=1 (CH32H417_IP 0x01030003+)");
+    }
+    if (c.sample_rate > 61440000) {
+        require(supports_capability("overclock_122m"), OCH_UNSUPPORTED,
+                "sample rates above 61.44 MSPS require overclock_122m=1 firmware");
     }
     // A source is selected independently of this ABI-1 structure. Validate
     // external nominal RF limits before interrupting any existing stream.
@@ -193,6 +201,21 @@ void Device::apply_config(const och_config &c) {
             transport_dirty = true;
             reset_transport();
         }
+        // Lower rate first when exiting overclock (>61.44M) so dual-channel masks are accepted,
+        // including when a fresh handle or raw command left the board above 61.44M.
+        const bool board_oc = !full ? (before.sample_rate > 61440000)
+                                    : (supports_capability("overclock_122m") && c.sample_rate <= 61440000 &&
+                                       (c.rx_mask == 3 || c.tx_mask == 3) && get_clock().rx_hz[5] > 61440000);
+        const bool lower_rate_first = board_oc && c.sample_rate <= 61440000;
+        uint32_t applied_rate = c.sample_rate;
+        if (lower_rate_first && (full || c.sample_rate != before.sample_rate)) {
+            if (supports_capability("clock_config"))
+                applied_rate = apply_sample_rate(c.sample_rate);
+            else {
+                command("rx_samp_freq=" + std::to_string(c.sample_rate), 15000);
+                requested_sample_rate = c.sample_rate;
+            }
+        }
         const bool wire_change = full || iq_bits(c) != iq_bits(before);
         const bool wire_control = wire_change && supports_capability("iq_format");
         // An earlier handle can leave IQ8 selected. Restore the legacy layout
@@ -206,8 +229,7 @@ void Device::apply_config(const och_config &c) {
             set_iq_bits(*this, 8);
         }
         if (full && supports_capability("fir_upload")) command("fir_enable=0,0", 15000);
-        uint32_t applied_rate = c.sample_rate;
-        if (full || c.sample_rate != before.sample_rate) {
+        if (!lower_rate_first && (full || c.sample_rate != before.sample_rate)) {
             if (supports_capability("clock_config"))
                 applied_rate = apply_sample_rate(c.sample_rate);
             else {

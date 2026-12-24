@@ -152,7 +152,7 @@ With a dual-channel recv capacity of 65536, an sc16 buffer needs at least 65536�
 
 TX sc16 drops the low 4 bits; fc32 is quantized to 12 bits with round half away from zero, out-of-range values saturate to -2048..2047, and NaN maps to zero. Adapters must not rely on out-of-range input keeping its value. Internally, a vectorized implementation supported by the CPU may be chosen, with the public format and numeric semantics kept the same.
 
-`och_config.usb_iq_bits` uses the former first reserved slot; the struct is still 104 bytes and ABI 1 is unchanged. 0/12 use the default 12-bit wire described above; 8 is only allowed with `rx_mask=tx_mask=3` and needs SDK `iq_format=1 iq8_2t2r=1`. The wire format cannot change while any stream object exists; destroy the streams first. 8-bit RX restores signed8 as sc16×256, fc32÷128, or packed12 with the low 4 bits zero; TX applies the original 12-bit quantization and then drops the low 4 bits. Application format sizes do not change with the wire; SC8 passes through. See [8-bit extension](iq8.md).
+`och_config.usb_iq_bits` uses the former first reserved slot; the struct is still 104 bytes and ABI 1 is unchanged. 0/12 use the default 12-bit wire described above; on FPGA `CH32H417_IP 0x01030003+` (`iq8_all_modes=1`), 8 works across all channel masks (`1R/1T/2R/2T/1T1R/2R1T/2T1R/2T2R`). Legacy bitstreams (`iq8_2t2r=1` only) require `rx_mask=tx_mask=3`. Sample rates above `61.44e6` up to `122.88e6` require `overclock_122m=1` and single-channel `1R1T` masks (FIR bypassed, wideband BBF, hopping disabled). The wire format cannot change while any stream object exists; destroy the streams first. See [8-bit extension](iq8.md).
 
 ## RX metadata and leases
 

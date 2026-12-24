@@ -45,7 +45,7 @@ After Homebrew upgrades SoapySDR's minor version (e.g. 0.8 → 0.9), the plugin 
 **Plugin only** (OCH already installed, e.g. from the Linux package or Windows installer):
 
 ```bash
-cmake -S bindings/soapy -B build-soapy -DCMAKE_PREFIX_PATH=/opt/omnicore/1.0.4
+cmake -S bindings/soapy -B build-soapy -DCMAKE_PREFIX_PATH=/opt/omnicore/1.1.0
 cmake --build build-soapy -j
 ```
 
@@ -67,7 +67,7 @@ The device string is written as `driver=omnicore,key=value,...`; in GNU Radio, f
 |---|---|---|
 | `serial` | Serial number | Selects one board when there are several; without it, the device can only be opened when exactly one board is connected |
 | `rx_mask`, `tx_mask` | 0–3 | Set the channels of both directions at open (1 = channel 0, 2 = channel 1, 3 = both). **Required for GNU Radio full duplex**, see below |
-| `iq_bits` | 12 / 8 | USB sample width; 8 requires both directions to be dual-channel |
+| `iq_bits` | 12 / 8 | USB sample width; 8 supports all channel modes on FPGA `0x01030003+` (legacy: both directions dual-channel) |
 | `clock_source` | `internal` / `external` | 10 MHz reference |
 | `time_source` | `none` / `external` / `internal` / `sync` | PPS time source |
 
@@ -77,7 +77,7 @@ OCH holds a cross-process exclusive lock on the device: while the plugin has the
 
 | Soapy interface | Range | Sharing |
 |---|---|---|
-| Sample rate | 2.5 – 61.44 MSPS | One rate shared by RX, TX, and both channels; rates that cannot be hit exactly are replaced by the nearest whole-Hz rate with a notice in the log |
+| Sample rate | 2.5 – 61.44 MSPS (up to 122.88 MSPS in 1R1T overclock) | One rate shared by RX, TX, and both channels; rates > 61.44 MSPS require single-channel `1R1T` (`overclock_122m=1`); rates that cannot be hit exactly are replaced by the nearest whole-Hz rate with a notice in the log |
 | Frequency (element `RF`) | 70 MHz – 6 GHz | Both channels of a direction share one LO |
 | Bandwidth | 200 kHz – 56 MHz | Shared by both channels of a direction |
 | RX gain (element `PGA`) | −3 dB to 73 dB (RX LO ≤ 1.3 GHz) / 71 dB (1.3–4 GHz) / 62 dB (> 4 GHz), step 1 | Independent per channel; `getGainRange` returns the upper limit for the current RX frequency, higher settings are clamped to it, and when the frequency changes, a gain above the new band's limit is lowered automatically (with a notice in the log) |

@@ -2,6 +2,18 @@
 
 Features added in each release. For matching firmware versions see [Firmware Compatibility](docs/firmware-compatibility.md); for measured data see [Benchmarks](docs/benchmarks.md). The C ABI has been 1 throughout: new fields are always appended to the end of a struct or take over a previously reserved slot, and stay compatible with older callers through `struct_size`. New functions need a library that includes those exports.
 
+## 1.1.0 (2026-12-25)
+
+- **All-mode USB 3.0 8-bit IQ (`1R/1T/2R/2T/1T1R/2R1T/2T1R/2T2R`)**:
+  - Relaxed 8-bit wire restriction across host core (`src/core/configuration.cpp`), CLI (`och bench --iq-bits 8` across all channel masks), MATLAB (`omnicore.Device` / `ConfigRequest`), and SoapySDR (`iq_bits=8` + native `CS8` format) when firmware reports `iq8_all_modes=1` (`CH32H417_IP 1.3 0x01030003`, `SDK_CMD_1.4_20261225_OC122_IQ8ALL`), with full backwards compatibility for legacy `iq8_2t2r=1` firmware (`scope=2tx2rx`).
+- **AD9361 122.88 MSPS `1R1T` overclock (`> 61.44..122.88 MSPS`)**:
+  - Added single-channel `1R1T` LVDS DDR overclock support across C/C++, CLI (`--sample-rate` up to `122.88M`), MATLAB (`SampleRate` up to `122.88e6`), and SoapySDR (`getSampleRateRange` up to `122.88e6`), gated by firmware capability `overclock_122m=1` (FIR bypassed, wideband BBF, hopping disabled).
+  - Queries live board rate (`get_clock().rx_hz[5] > 61440000`) and drops rate before switching back to dual-channel `2R2T` (`<= 61.44 MSPS`).
+- **Verification**:
+  - Offline `ctest` 13/13 PASS, plus common & MATLAB `config_request_test` and `tx_convert_test`.
+  - Live 16-mode USB 3.0 `och bench` (5 s each, Windows 11, `0x01030003`): 16/16 PASS with 0 overflows / 0 underflows / 0 errors, including `122.88 MSPS` 1R 12-bit (`367.71 MB/s`), 1T 12-bit (`367.69 MB/s`), and 1T1R 8-bit (`245.19 / 245.19 MB/s` full duplex).
+  - Live `hw_timestamp_test` PASS at `30.72` and `61.44 MSPS`; `live_verify_all` SC8 BIST loopback PASS across `1T1R/2R1T/2T1R/2T2R` and `80/100/122.88 MSPS`; live MATLAB R2025a MEX suite PASS (`MATLAB_LIVE_VERIFY_ALL_PASS`).
+
 ## 1.0.4 (2026-12-13)
 
 - **MATLAB `omnicore.findDevices()` firmware & link speed probing**:

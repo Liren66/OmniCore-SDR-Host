@@ -152,7 +152,7 @@ recv 的容量/返回数量、send 的输入/接受数量均为**每通道复样
 
 TX 的 sc16 会丢弃低 4 位；fc32 按 12 位量化，半步远离零取整，超范围值饱和到 -2048..2047，NaN 映射为零。适配器不应依赖超范围输入保留原值。内部可选择 CPU 支持的向量化实现，公开格式和数值语义保持一致。
 
-`och_config.usb_iq_bits` 使用原首个 reserved 槽，结构仍为 104 字节，ABI 1 不变。0/12 使用上述默认 12bit wire；8 仅允许 `rx_mask=tx_mask=3`，且需要 SDK `iq_format=1 iq8_2t2r=1`。任何流对象存在时不能改变 wire 格式，需要先销毁流。8bit RX 将 signed8 恢复为 sc16×256、fc32÷128 或低 4 位为零的 packed12；TX 使用原 12bit 量化后丢掉低 4 位。应用格式的尺寸不随 wire 改变；SC8 直通。详见 [8bit 扩展](iq8.md)。
+`och_config.usb_iq_bits` 使用原首个 reserved 槽，结构仍为 104 字节，ABI 1 不变。0/12 使用上述默认 12bit wire；在 FPGA `CH32H417_IP 0x01030003+`（`iq8_all_modes=1`）上，8 支持全部通道掩码（`1R/1T/2R/2T/1T1R/2R1T/2T1R/2T2R`）。旧位流（仅含 `iq8_2t2r=1`）仍要求 `rx_mask=tx_mask=3`。超过 `61.44e6` 最高至 `122.88e6` 的采样率要求 `overclock_122m=1` 且为单通道 `1R1T` 掩码（FIR 旁路、宽带 BBF、禁用跳频）。任何流对象存在时不能改变 wire 格式，需要先销毁流。详见 [8bit 扩展](iq8.md)。
 
 ## RX 元数据和租借
 

@@ -136,12 +136,45 @@ classdef (TestTags = {'Hardware'}) HardwareTest < matlab.unittest.TestCase
         function eightBitMode(tc)
             dev = omnicore.Device(tc.Serial, 'IQBits', 8);
             tc.verifyEqual(dev.IQBits, 8);
-            tc.verifyEqual(dev.RxChannels, [1 2]);
-            tc.verifyEqual(dev.TxChannels, [1 2]);
-            tc.verifyError(@() HardwareTest.assign(dev, 'TxChannels', 1), 'omnicore:InvalidArgument');
+            % Verify all channel modes on FPGA 0x01030003+
+            modes = { ...
+                [1 2], [],    ...
+                1,     [],    ...
+                [],    1,     ...
+                1,     1,     ...
+                [1 2], 1,     ...
+                1,     [1 2], ...
+                [1 2], [1 2]};
+            for k = 1:2:numel(modes)
+                configure(dev, 'RxChannels', modes{k}, 'TxChannels', modes{k + 1});
+                tc.verifyEqual(dev.IQBits, 8);
+                if isempty(modes{k})
+                    tc.verifyEmpty(dev.RxChannels);
+                else
+                    tc.verifyEqual(dev.RxChannels, modes{k});
+                end
+                if isempty(modes{k + 1})
+                    tc.verifyEmpty(dev.TxChannels);
+                else
+                    tc.verifyEqual(dev.TxChannels, modes{k + 1});
+                end
+            end
             configure(dev, 'IQBits', 12, 'TxChannels', []);
             tc.verifyEqual(dev.IQBits, 12);
             tc.verifyEmpty(dev.TxChannels);
+        end
+
+        function overclock122M(tc)
+            dev = omnicore.Device(tc.Serial, 'SampleRate', 122.88e6, 'RxChannels', 1, 'TxChannels', []);
+            tc.verifyEqual(dev.SampleRate, 122.88e6);
+            tc.verifyEqual(dev.RxChannels, 1);
+            tc.verifyError(@() HardwareTest.assign(dev, 'RxChannels', [1 2]), 'omnicore:InvalidArgument');
+            configure(dev, 'IQBits', 8, 'RxChannels', 1, 'TxChannels', 1);
+            tc.verifyEqual(dev.SampleRate, 122.88e6);
+            tc.verifyEqual(dev.IQBits, 8);
+            configure(dev, 'SampleRate', 30.72e6, 'IQBits', 12, 'RxChannels', [1 2], 'TxChannels', []);
+            tc.verifyEqual(dev.SampleRate, 30.72e6);
+            tc.verifyEqual(dev.RxChannels, [1 2]);
         end
 
         function statusFields(tc)

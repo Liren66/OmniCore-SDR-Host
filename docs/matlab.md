@@ -22,7 +22,7 @@ The releases page provides **`OmniCoreSDR-<version>.mltbx`** (a single universal
 - Double-click **`OmniCoreSDR-<version>.mltbx`** from MATLAB's Current Folder browser (or install from the MATLAB Command Window):
 
 ```matlab
-matlab.addons.toolbox.installToolbox('OmniCoreSDR-1.0.4.mltbx');
+matlab.addons.toolbox.installToolbox('OmniCoreSDR-1.1.0.mltbx');
 omnicore.version()                         % Library and Header versions match
 omnicore.findDevices()                     % list connected devices
 ```
@@ -174,14 +174,14 @@ On open, the OmniCore Host default configuration (30.72 MSPS, 1 GHz, RX `[1 2]`,
 
 | Property | Range |
 |---|---|
-| `SampleRate` | 2.5e6 – 61.44e6 Hz, shared by RX/TX. Rates the clock chain cannot produce are set to the nearest whole-Hz value; read the property back for the actual value |
+| `SampleRate` | 2.5e6 – 61.44e6 Hz (up to 122.88e6 Hz in 1R1T overclock), shared by RX/TX. Rates > 61.44e6 Hz require single-channel `1R1T` mode (`overclock_122m=1`, FIR bypassed, wideband BBF, hopping disabled). Rates the clock chain cannot produce are set to the nearest whole-Hz value; read the property back for the actual value |
 | `RxFrequency`, `TxFrequency` | 70e6 – 6e9 Hz |
 | `RxBandwidth`, `TxBandwidth` | 200e3 – 56e6 Hz |
 | `RxGain` | dB, 1×2 (a scalar sets both channels). Lower limit −3; the upper limit depends on the RX LO band: 73 at ≤ 1.3 GHz, 71 at ≤ 4 GHz, 62 above. Values above it are clamped with an `omnicore:GainLimited` warning; the same applies when a frequency change puts the existing gain over the limit |
 | `RxGainMode` | `'manual'`, `'fast'`, `'slow'`, `'hybrid'`; `RxGain` only takes effect in manual |
 | `TxGain` | dB, 1×2, 0 – 89.75 in 0.25 steps, equal to 89.75 − attenuation (consistent with the SoapySDR plugin and Pluto). The read-only `TxAttenuation` gives the corresponding attenuation |
 | `RxChannels`, `TxChannels` | `1`, `2`, `[1 2]`, or `[]` (turn that direction off). Cannot be changed while streams exist |
-| `IQBits` | 12 (default) or 8. With 8-bit, both RX and TX must be `[1 2]`; see [8-bit USB IQ](iq8.md) |
+| `IQBits` | 12 (default) or 8. Supports all channel modes (`1R/1T/2R/2T/1T1R/2R1T/2T1R/2T2R`) on FPGA `0x01030003+` (legacy: both RX and TX must be `[1 2]`); see [8-bit USB IQ](iq8.md) |
 
 Out-of-range values raise `omnicore:InvalidArgument`, and the configuration stays unchanged. To change several parameters at once, use `configure(dev, Name, Value, ...)`: it sends only once, and when changing sample rate and bandwidth the stream pauses only once.
 

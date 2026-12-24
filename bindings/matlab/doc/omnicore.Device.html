@@ -25,14 +25,14 @@
 <p>Each assignment sends one configuration; reading returns the value the device actually uses. Out-of-range values raise <code>omnicore:InvalidArgument</code>, and the configuration stays unchanged.</p>
 <table>
 <tr><th>Property</th><th>Values</th><th>Description</th></tr>
-<tr><td><code>SampleRate</code></td><td>2.5e6 – 61.44e6 Hz</td><td>Shared by RX, TX, and both channels. Rates the clock chain cannot produce are set to the nearest value; read it back for the actual value. Changing the sample rate restarts the <a href="time_pps.html">hardware time</a>.</td></tr>
+<tr><td><code>SampleRate</code></td><td>2.5e6 – 61.44e6 Hz<br>(up to 122.88e6 Hz in 1R1T overclock)</td><td>Shared by RX, TX, and both channels. Rates &gt; 61.44e6 Hz up to 122.88e6 Hz require single-channel <code>1R1T</code> mode (<code>overclock_122m=1</code>, FIR bypassed, wideband BBF, hopping disabled). Rates the clock chain cannot produce are set to the nearest value; read it back for the actual value. Changing the sample rate restarts the <a href="time_pps.html">hardware time</a>.</td></tr>
 <tr><td><code>RxFrequency</code><br><code>TxFrequency</code></td><td>70e6 – 6e9 Hz</td><td>LO frequency; both RX channels share one LO, and likewise for TX. Can be changed while running; changing the TX LO makes the core discard queued TX samples.</td></tr>
 <tr><td><code>RxBandwidth</code><br><code>TxBandwidth</code></td><td>200e3 – 56e6 Hz</td><td>Analog filter bandwidth.</td></tr>
 <tr><td><code>RxGain</code></td><td>dB, 1×2</td><td>One value per channel; a scalar sets both. Lower limit −3; the upper limit depends on the RX LO: 73 at ≤ 1.3 GHz, 71 at ≤ 4 GHz, 62 above. Values above it are clamped, with an <code>omnicore:GainLimited</code> warning. Only takes effect in <code>'manual'</code> mode.</td></tr>
 <tr><td><code>RxGainMode</code></td><td><code>'manual'</code> | <code>'fast'</code> | <code>'slow'</code> | <code>'hybrid'</code></td><td>AD9361 gain control mode, <code>'slow'</code> by default.</td></tr>
 <tr><td><code>TxGain</code></td><td>dB, 1×2, 0 – 89.75</td><td>Step 0.25. <code>TxGain = 89.75 − attenuation</code>, the same convention as the SoapySDR plugin and Pluto.</td></tr>
 <tr><td><code>RxChannels</code><br><code>TxChannels</code></td><td><code>1</code> | <code>2</code> | <code>[1 2]</code> | <code>[]</code></td><td>Enabled channels; <code>[]</code> turns that direction off. Can only be changed while no streams exist.</td></tr>
-<tr><td><code>IQBits</code></td><td><code>12</code> | <code>8</code></td><td>USB sample width. 8-bit doubles the USB bandwidth (2T2R at 61.44 MSPS) and requires <code>RxChannels = TxChannels = [1 2]</code>.</td></tr>
+<tr><td><code>IQBits</code></td><td><code>12</code> | <code>8</code></td><td>USB sample width. 8-bit reduces USB wire size to 2 bytes/sample across all channel modes (<code>1R/1T/2R/2T/1T1R/2R1T/2T1R/2T2R</code>) on FPGA <code>0x01030003+</code> (legacy: <code>RxChannels = TxChannels = [1 2]</code> only).</td></tr>
 </table>
 
 <h3>Clock and board settings</h3>

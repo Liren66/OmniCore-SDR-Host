@@ -111,22 +111,18 @@ namespace omnicore_bindings {
         if (r.iq_bits) {
             if (*r.iq_bits != 8 && *r.iq_bits != 12) throw ConfigError(std::string(n.iq_bits) + " must be 8 or 12");
             c.usb_iq_bits = uint32_t(*r.iq_bits);
-            // The signed8 wire format carries both channels in both directions.
-            if (c.usb_iq_bits == 8) {
-                if (!r.rx_channels) c.rx_mask = 3;
-                if (!r.tx_channels) c.tx_mask = 3;
-            }
         }
         if (!c.rx_mask && !c.tx_mask)
             throw ConfigError(std::string(n.rx_channels) + " and " + n.tx_channels + " cannot both be empty");
-        if (c.usb_iq_bits == 8 && (c.rx_mask != 3 || c.tx_mask != 3))
-            throw ConfigError(std::string(n.iq_bits) + " 8 needs " + n.rx_channels + " and " + n.tx_channels + " " +
-                              n.both_channels);
 
         if (r.sample_rate) {
             detail::check_range(*r.sample_rate, min_sample_rate, max_sample_rate, n.sample_rate, "Hz");
             c.sample_rate = uint32_t(std::llround(*r.sample_rate));
         }
+        if (c.sample_rate > max_standard_sample_rate && (c.rx_mask == 3 || c.tx_mask == 3))
+            throw ConfigError(std::string(n.sample_rate) +
+                              " above 61.44 MHz requires single-channel 1R1T mode (at most one " + n.rx_channels +
+                              " and one " + n.tx_channels + ")");
         if (r.rx_bandwidth) {
             detail::check_range(*r.rx_bandwidth, min_bandwidth, max_bandwidth, n.rx_bandwidth, "Hz");
             c.rx_bandwidth = uint32_t(std::llround(*r.rx_bandwidth));

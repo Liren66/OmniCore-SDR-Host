@@ -34,7 +34,7 @@ clipped = any(abs(real(x)) &gt;= 0.999 | abs(imag(x)) &gt;= 0.999);</code></pre>
 <p>The host ring buffer stores the USB wire format: 3 bytes per complex sample for 12-bit and 2 bytes for 8-bit, regardless of the type on the MATLAB side.</p>
 
 <h2>8-bit mode</h2>
-<p><code>IQBits = 8</code> halves the size of each sample on USB, so dual-channel RX and TX can both reach 61.44 MSPS. The cost is a dynamic range of about 48 dB. It requires <code>RxChannels = TxChannels = [1 2]</code>; you can keep using single output, and <code>int8</code> is just the most memory-efficient choice.</p>
+<p><code>IQBits = 8</code> halves the size of each sample on USB (2 bytes/sample instead of 3). On FPGA <code>CH32H417_IP 0x01030003+</code> (<code>iq8_all_modes=1</code>), it works across <strong>all channel modes</strong> (<code>1R</code>, <code>1T</code>, <code>2R</code>, <code>2T</code>, <code>1T1R</code>, <code>2R1T</code>, <code>2T1R</code>, <code>2T2R</code>) and enables single-channel <code>1T1R</code> full duplex at 122.88 MSPS (~490 MB/s aggregate). Legacy bitstreams require <code>RxChannels = TxChannels = [1 2]</code>. The cost is a dynamic range of about 48 dB; you can keep using <code>single</code> output, and <code>int8</code> is the most memory-efficient choice.</p>
 
 <h2>See also</h2>
 <p class="seealso"><a href="omnicore.Device.receive.html">receive</a><a href="omnicore.Device.transmit.html">transmit</a><a href="omnicore.Device.html">omnicore.Device</a></p>

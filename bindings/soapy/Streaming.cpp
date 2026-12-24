@@ -185,7 +185,6 @@ SoapySDR::Stream *OmniCoreDevice::setupStream(int direction, const std::string &
         throw std::invalid_argument("OmniCore: unsupported stream format " + format +
                                     (format == SOAPY_SDR_CS8 ? " (CS8 needs setting iq_bits=8)" : ""));
     s->sample_bytes = och_sample_size(s->format);
-    if (iq8 && mask != 3) throw std::invalid_argument("OmniCore: 8-bit IQ (iq_bits=8) streams both channels");
 
     // The core accepts a channel-mask change only while no och_stream exists, so with the other
     // direction streaming the mask must already be right (preset rx_mask / tx_mask in the device args).

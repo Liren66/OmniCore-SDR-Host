@@ -24,7 +24,7 @@ OmniCore Host（OCH）是 **OmniCoreSDR**（AD9361 + Zynq + CH32H417 USB 桥）�
 
 ## 亮点
 
-- **满速收发**：USB 3.0 下 2T2R 最高 61.44 MSPS（8bit），12bit 为 44 MSPS；低采样率也可用 USB 2.0 High-Speed。[测试结果](docs/zh-CN/benchmarks.md)
+- **满速收发与 122.88 MSPS 超频**：USB 3.0 下 2T2R 最高 61.44 MSPS（全模式 8bit）/ 44 MSPS（12bit），搭配 FPGA `CH32H417_IP 1.3 (0x01030003+)` 支持 **1R1T 单通道超频至 122.88 MSPS**（1R/1T 12bit 或 8bit，1T1R 8bit 全双工约 490 MB/s）；低采样率也可用 USB 2.0 High-Speed。[测试结果](docs/zh-CN/benchmarks.md) · [8bit USB IQ](docs/zh-CN/iq8.md)
 - **精确的数据边界**：每个 16 KiB 块带块头和 64 位样点时间，丢样数精确可知，间断以 epoch 标记。
 - **硬件时间**：PPS 对时、定时 RX、定时 TX 突发、带样点时间的事件。[硬件时间戳](docs/zh-CN/timestamps.md)
 - **多板同步**：菊花链或公共 10 MHz + PPS，含锁定检查与 AD9361 多片同步。[多板同步](docs/zh-CN/multi-board-sync.md)
@@ -44,7 +44,7 @@ OmniCore Host（OCH）是 **OmniCoreSDR**（AD9361 + Zynq + CH32H417 USB 桥）�
 <details>
 <summary><b>Windows 10/11 x64</b></summary>
 
-运行 `OmniCoreHost-1.0.4-win64-setup.exe`，默认安装到 `C:\Program Files\OmniCore Host` 并加入 PATH。安装包含 `och.exe`、运行库、头文件、MinGW/MSVC 导入库、CMake 包配置、示例与文档，以及驱动助手：
+运行 `OmniCoreHost-1.1.0-win64-setup.exe`，默认安装到 `C:\Program Files\OmniCore Host` 并加入 PATH。安装包含 `och.exe`、运行库、头文件、MinGW/MSVC 导入库、CMake 包配置、示例与文档，以及驱动助手：
 
 ```powershell
 och-driver check      # 只检查，不修改系统
@@ -59,10 +59,10 @@ och-driver install    # 为 VID 1A86 / PID 5537 安装 libusbK（需 UAC）
 <summary><b>Linux x86_64</b></summary>
 
 ```bash
-tar -xzf OmniCoreHost-1.0.4-linux-x86_64.tar.gz
-sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-linux /opt/omnicore/1.0.4
-sudo ln -sfn /opt/omnicore/1.0.4/bin/och /usr/local/bin/och
-sudo install -m 0644 /opt/omnicore/1.0.4/share/omnicore/60-omnicore.rules /etc/udev/rules.d/
+tar -xzf OmniCoreHost-1.1.0-linux-x86_64.tar.gz
+sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-linux /opt/omnicore/1.1.0
+sudo ln -sfn /opt/omnicore/1.1.0/bin/och /usr/local/bin/och
+sudo install -m 0644 /opt/omnicore/1.1.0/share/omnicore/60-omnicore.rules /etc/udev/rules.d/
 sudo udevadm control --reload-rules
 ```
 
@@ -76,10 +76,10 @@ sudo udevadm control --reload-rules
 不需要驱动，也不需要 Homebrew（libusb 已静态链接）：
 
 ```bash
-tar -xzf OmniCoreHost-1.0.4-macos-universal.tar.gz
+tar -xzf OmniCoreHost-1.1.0-macos-universal.tar.gz
 xattr -dr com.apple.quarantine OmniCoreHost-macos   # 浏览器下载的归档会被 Gatekeeper 隔离
-sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-macos /opt/omnicore/1.0.4
-sudo ln -sfn /opt/omnicore/1.0.4/bin/och /usr/local/bin/och
+sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-macos /opt/omnicore/1.1.0
+sudo ln -sfn /opt/omnicore/1.1.0/bin/och /usr/local/bin/och
 ```
 
 </details>
@@ -187,6 +187,24 @@ och firmware update OmniCore-Bridge-1.0.1.ocfw      # 通过 USB 升级桥接固
 | 2 RX + 2 TX · 8bit | 61.44 MSPS | 245.2 / 245.1 |
 
 上限来自 FPGA 与 CH32 之间约 533 MB/s 的 UHSIF 总线（RX + TX 共享）。USB 2.0 High-Speed 下的稳定档位为单通道 14 MSPS、2T2R 12bit 3.5 MSPS、2T2R 8bit 5 MSPS。结果与主机 USB 控制器、端口和线材有关，见 [测试结果](docs/zh-CN/benchmarks.md)。
+
+全模式 8bit IQ（61.44 MSPS）与 1R1T 超频（122.88 MSPS）`och bench` 实测（每项 5 s，Windows 11，USB 3.0，FPGA `CH32H417_IP 0x01030003`，`SDK_CMD_1.4_20261225_OC122_IQ8ALL`，2026-12-25，全部 **0 溢出 / 0 欠流 / 0 错误**）：
+
+| 配置 | 采样率 / 通道 | RX / TX MB/s | 错误 |
+|---|---:|---:|---:|
+| 1R（CH1 / CH2）· 8bit | 61.44 MSPS | 122.90 / — · 122.47 / — | 0 |
+| 1T（CH1 / CH2）· 8bit | 61.44 MSPS | — / 122.61 · — / 122.62 | 0 |
+| 2R / 2T · 8bit | 61.44 MSPS | 245.72 / — · — / 245.13 | 0 |
+| 1T1R（CH1）· 8bit | 61.44 MSPS | 122.62 / 122.63 | 0 |
+| 2R1T / 2T1R · 8bit | 61.44 MSPS | 245.24 / 122.61 · 122.58 / 245.17 | 0 |
+| 2T2R · 8bit | 61.44 MSPS | 245.21 / 245.16 | 0 |
+| 1R（CH1）· 12bit 超频 | **122.88 MSPS** | 367.71 / — | 0 |
+| 1R（CH1 / CH2）· 8bit 超频 | **122.88 MSPS** | 244.77 / — · 244.91 / — | 0 |
+| 1T（CH1）· 12bit 超频 | **122.88 MSPS** | — / 367.69 | 0 |
+| 1T（CH1）· 8bit 超频 | **122.88 MSPS** | — / 245.14 | 0 |
+| 1T1R（CH1）· 8bit 超频 | **122.88 MSPS** | 245.19 / 245.19 | 0 |
+
+`0x01030003` 功能回归：`ctest` **13/13** 全通过，`live_verify_all`（6 种标准 SC8 回环 + 80/100/122.88 MSPS ch1/ch2 超频、内部 40 MHz PPS 节拍精确对齐及回归 2T2R 30.72 MSPS）**0 失败**，`hw_timestamp_test`（30.72 / 61.44 MSPS）**0 失败**，MATLAB R2025a（`omnicore_mex.mexw64`）全模式 IQ8 + 122.88 MSPS 实机收发 **PASS**。
 
 ## C/C++ 开发
 

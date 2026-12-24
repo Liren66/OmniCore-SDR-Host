@@ -27,7 +27,7 @@
    / / / / __ `__ \/ __ \/ / /   / __ \/ ___/ _ \   \__ \/ / / / /_/ /
   / /_/ / / / / / / / / / / /___/ /_/ / /  /  __/  ___/ / /_/ / _, _/
   \____/_/ /_/ /_/_/ /_/_/\____/\____/_/   \___/  /____/_____/_/ |_|
-  OmniCore Host 1.0.4  |  OmniCoreSDR control and IQ streaming  |  ABI 1
+  OmniCore Host 1.1.0  |  OmniCoreSDR control and IQ streaming  |  ABI 1
 
 ━━ DEVICE ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
@@ -184,7 +184,7 @@ raw_08/raw_09/raw_0a 保留寄存器值，attached_state/current_detected 保留
 
 | 参数 | 含义 |
 |---|---|
-| --sample-rate 61.44M | 每通道采样率 Hz；RX/TX 共用 |
+| --sample-rate 61.44M | 每通道采样率 Hz；RX/TX 共用（`1R1T` 超频且 `overclock_122m=1` 时最高 `122.88M`） |
 | --channels 1 / 2 / 1,2 | 物理通道；默认双通道 |
 | --rx-channels / --tx-channels | bench/config 的分方向选择 |
 | --lo-frequency 1G | 同时设置 RX/TX LO，Hz |
@@ -195,7 +195,7 @@ raw_08/raw_09/raw_0a 保留寄存器值，attached_state/current_detected 保留
 | --agc manual/fast/slow/hybrid | 接收增益模式；显式参数优先 |
 | --attenuation 10 | 两个 TX 衰减 dB |
 | --format packed12/sc16/fc32/sc8 | 文件或应用格式；rx/tx 默认 sc16；sc8 需要 8bit wire |
-| --iq-bits 12/8 | USB wire 精度，默认 12；8 需要 bench --rx --tx 及双方向通道均 1,2 |
+| --iq-bits 12/8 | USB wire 精度，默认 12；8 在 FPGA `0x01030003+` 上支持全部通道模式（`1R/1T/2R/2T/1T1R/2R1T/2T1R/2T2R`），旧固件仅限 `2T2R` USB TX |
 | --seconds 10 | 持续时间；0 表示直到 Ctrl+C |
 | --buffer-mib 64 | 每方向主机队列大小，MiB，最大 512 |
 | --queue 32 | 每方向并行 USB 请求数 |
@@ -246,7 +246,7 @@ och bench --rx --tx --sample-rate 30.72M --channels 1,2 --seconds 30 --json
 och bench --rx --tx --sample-rate 61.44M --rx-channels 1 --tx-channels 2 --seconds 30
 ~~~
 
-必须选 --rx、--tx 或两者。bench 使用原生 wire 格式：12bit 默认 packed12；`--iq-bits 8` 默认 sc8，要求 `--rx --tx --channels 1,2`。无磁盘 IO 和浮点转换。usb_MBps 为十进制 MB/s，包括会话启停开销，不是只截取稳定窗口的峰值，也不能仅凭字节率证明 RF 波形正确。`och get usb.iq-bits` 查询，`och set usb.iq-bits 8|12` 在流停止后修改格式；通道与源限制由 SDK 验证，常规流使用 `--iq-bits` 自动协调配置。详见 [8bit 扩展](iq8.md)。
+必须选 --rx、--tx 或两者。bench 使用原生 wire 格式：12bit 默认 packed12；`--iq-bits 8` 默认 sc8，在 FPGA `0x01030003+` 上支持全部通道模式（旧位流要求 `--rx --tx --channels 1,2`）。无磁盘 IO 和浮点转换。usb_MBps 为十进制 MB/s，包括会话启停开销，不是只截取稳定窗口的峰值，也不能仅凭字节率证明 RF 波形正确。`och get usb.iq-bits` 查询，`och set usb.iq-bits 8|12` 在流停止后修改格式；通道与源限制由 SDK 验证，常规流使用 `--iq-bits` 自动协调配置。详见 [8bit 扩展](iq8.md)。
 
 ## 退出状态
 

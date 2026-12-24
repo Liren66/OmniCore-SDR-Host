@@ -203,8 +203,8 @@ namespace {
         if (opt.has("channels")) c.rx_mask = c.tx_mask = channels(opt.get("channels"));
         if (opt.has("rx-channels")) c.rx_mask = channels(opt.get("rx-channels"));
         if (opt.has("tx-channels")) c.tx_mask = channels(opt.get("tx-channels"));
-        if (c.usb_iq_bits == 8 && (c.rx_mask != 3 || c.tx_mask != 3))
-            throw std::invalid_argument("8-bit USB IQ requires both RX/TX channel masks=3");
+        if (c.sample_rate > 61440000 && (c.rx_mask == 3 || c.tx_mask == 3))
+            throw std::invalid_argument("sample rates above 61.44 MSPS require single-channel 1R1T mode");
     }
     const std::set<std::string> rf_options = {
             "sample-rate",     "channels",  "rx-channels", "tx-channels", "lo-frequency", "rx-lo-frequency",
@@ -569,8 +569,8 @@ namespace {
         apply_rf(opt, config);
         if (!do_rx) config.rx_mask = 0;
         if (!do_tx) config.tx_mask = 0;
-        if (config.usb_iq_bits == 8 && (config.rx_mask != 3 || config.tx_mask != 3))
-            throw std::invalid_argument("8-bit USB IQ requires bench --rx --tx and both channel masks=3");
+        if (config.sample_rate > 61440000 && (config.rx_mask == 3 || config.tx_mask == 3))
+            throw std::invalid_argument("sample rates above 61.44 MSPS require single-channel 1R1T mode");
         if (format == OCH_SC8 && config.usb_iq_bits != 8) throw std::invalid_argument("sc8 requires --iq-bits 8");
         std::unique_ptr<tx_source> source;
         if (do_tx) source = std::make_unique<tx_source>(opt, config, format, args.transfer_bytes);
@@ -1131,16 +1131,16 @@ namespace {
         requested.struct_size = sizeof(requested);
         uint32_t sample_rate = 0;
         if (rate) {
-            sample_rate = static_cast<uint32_t>(integer(p[1], 61440000));
+            sample_rate = static_cast<uint32_t>(integer(p[1], 122880000));
             if (!sample_rate) throw std::invalid_argument("sample rate must be positive");
         }
         if (explicit_chain) {
             if (!opt.has("rx-chain") || !opt.has("tx-chain"))
                 throw std::invalid_argument("clock set requires both --rx-chain and --tx-chain");
             auto rx = clock_chain_values(opt.get("rx-chain")), tx = clock_chain_values(opt.get("tx-chain"));
-            if (rx[0] != tx[0] || rx[5] != tx[5] || rx[5] > 61440000)
+            if (rx[0] != tx[0] || rx[5] != tx[5] || rx[5] > 122880000)
                 throw std::invalid_argument(
-                        "clock chains require the same BBPLL and RX/TX sample rate, at most 61.44M");
+                        "clock chains require the same BBPLL and RX/TX sample rate, at most 122.88M");
             std::copy(rx.begin(), rx.end(), requested.rx_hz);
             std::copy(tx.begin(), tx.end(), requested.tx_hz);
         }
@@ -1348,7 +1348,7 @@ namespace {
         }
         a.start_time = integer(opt.get("start-time", "0"), uint64_t(1) << 62);
         if (opt.has("sample-rate")) {
-            const auto rate = static_cast<uint32_t>(integer(opt.get("sample-rate"), 61440000));
+            const auto rate = static_cast<uint32_t>(integer(opt.get("sample-rate"), 122880000));
             for (auto &d: devs) {
                 och_config c{};
                 och_default_config(&c);

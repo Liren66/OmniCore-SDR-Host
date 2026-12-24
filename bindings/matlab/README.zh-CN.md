@@ -2,7 +2,7 @@
 
 [English](README.md) | **简体中文**
 
-在 MATLAB R2018a 及更高版本中直接调用 OmniCoreSDR：支持高吞吐采数与发射、定时收发（RX/TX）、全双工、AD9361 硬件 FIR 与时钟链、FPGA Fastlock 高速跳频、多板同步 / MCS、System 对象、Simulink 模块以及 CH32 桥接固件管理。核心 API 无需任何附加工具箱；完整指南可参见 OmniCore Host 文档中的 `docs/matlab.md`（或中文版 `docs/zh-CN/matlab.md`）。
+在 MATLAB R2018a 及更高版本中直接调用 OmniCoreSDR：支持高吞吐采数与发射、定时收发（RX/TX）、全双工、**全模式 8-bit USB IQ**、**122.88 MSPS 1R1T 超频**（FPGA `0x01030003+`）、AD9361 硬件 FIR 与时钟链、FPGA Fastlock 高速跳频、多板同步 / MCS、System 对象、Simulink 模块以及 CH32 桥接固件管理。核心 API 无需任何附加工具箱；完整指南可参见 OmniCore Host 文档中的 `docs/matlab.md`（或中文版 `docs/zh-CN/matlab.md`）。
 
 ## 安装（发布包）
 

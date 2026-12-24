@@ -67,7 +67,7 @@ namespace och_cli::help_view {
                   {"--seconds 10", "Duration; 0 = until Ctrl+C"},
                   {"--fail-fast", "bench: stop on repeated RX overflows"},
                   {"--format FMT", "packed12 | sc16 (default) | fc32 | sc8"},
-                  {"--iq-bits 12|8", "USB wire precision (8: duplex, 1,2)"},
+                  {"--iq-bits 12|8", "USB wire precision (8: all modes on FPGA 0x01030003+)"},
                   {"--tone 1M --amplitude 0.25", "Generated tone, amplitude 0..1"},
                   {"--overwrite", "Replace an existing RX capture"},
                   {"--buffer-mib 64 --queue 32", "Host ring MiB, parallel USB requests"},

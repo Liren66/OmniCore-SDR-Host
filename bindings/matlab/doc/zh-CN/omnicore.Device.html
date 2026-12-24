@@ -25,14 +25,14 @@
 <p>每次赋值下发一次配置；读回的是设备实际采用的值。超出范围报 <code>omnicore:InvalidArgument</code>，配置不变。</p>
 <table>
 <tr><th>属性</th><th>值</th><th>说明</th></tr>
-<tr><td><code>SampleRate</code></td><td>2.5e6 – 61.44e6 Hz</td><td>RX、TX 和两个通道共用。时钟链做不到的速率取最近值，读回可得实际值。改采样率会让<a href="time_pps.html">硬件时间</a>重新开始。</td></tr>
+<tr><td><code>SampleRate</code></td><td>2.5e6 – 61.44e6 Hz<br>（1R1T 超频可达 122.88e6 Hz）</td><td>RX、TX 和两个通道共用。大于 61.44e6 Hz 至 122.88e6 Hz 仅支持单通道 <code>1R1T</code> 超频模式（<code>overclock_122m=1</code>，旁路 FIR、宽带 BBF、禁用跳频）。时钟链做不到的速率取最近值，读回可得实际值。改采样率会让<a href="time_pps.html">硬件时间</a>重新开始。</td></tr>
 <tr><td><code>RxFrequency</code><br><code>TxFrequency</code></td><td>70e6 – 6e9 Hz</td><td>本振频率；两个 RX 通道共用一个本振，TX 同理。运行中可改，改 TX 本振时 core 会丢弃已排队的 TX 样点。</td></tr>
 <tr><td><code>RxBandwidth</code><br><code>TxBandwidth</code></td><td>200e3 – 56e6 Hz</td><td>模拟滤波器带宽。</td></tr>
 <tr><td><code>RxGain</code></td><td>dB，1×2</td><td>每通道一个值，标量同时设两个。下限 −3；上限随 RX 本振：≤ 1.3 GHz 为 73，≤ 4 GHz 为 71，更高为 62。超过时压到上限，给 <code>omnicore:GainLimited</code> 警告。只在 <code>'manual'</code> 模式下起作用。</td></tr>
 <tr><td><code>RxGainMode</code></td><td><code>'manual'</code> | <code>'fast'</code> | <code>'slow'</code> | <code>'hybrid'</code></td><td>AD9361 增益控制模式，默认 <code>'slow'</code>。</td></tr>
 <tr><td><code>TxGain</code></td><td>dB，1×2，0 – 89.75</td><td>步进 0.25。<code>TxGain = 89.75 − 衰减</code>，与 SoapySDR 插件、Pluto 的约定一致。</td></tr>
 <tr><td><code>RxChannels</code><br><code>TxChannels</code></td><td><code>1</code> | <code>2</code> | <code>[1 2]</code> | <code>[]</code></td><td>启用的通道，<code>[]</code> 关闭该方向。只能在没有流时修改。</td></tr>
-<tr><td><code>IQBits</code></td><td><code>12</code> | <code>8</code></td><td>USB 样点位宽。8 位让 USB 带宽翻倍（2T2R 61.44 MSPS），要求 <code>RxChannels = TxChannels = [1 2]</code>。</td></tr>
+<tr><td><code>IQBits</code></td><td><code>12</code> | <code>8</code></td><td>USB 样点位宽。在 FPGA <code>0x01030003+</code> 上支持全部通道模式（<code>1R/1T/2R/2T/1T1R/2R1T/2T1R/2T2R</code>）；旧位流要求 <code>RxChannels = TxChannels = [1 2]</code>。</td></tr>
 </table>
 
 <h3>时钟与板级设置</h3>

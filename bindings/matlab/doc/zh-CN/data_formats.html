@@ -34,7 +34,7 @@ clipped = any(abs(real(x)) &gt;= 0.999 | abs(imag(x)) &gt;= 0.999);</code></pre>
 <p>主机环形缓冲按 USB 线路格式存储：12 位每复样点 3 字节，8 位 2 字节，与 MATLAB 侧的类型无关。</p>
 
 <h2>8 位模式</h2>
-<p><code>IQBits = 8</code> 让每个样点在 USB 上只占一半，双通道收发都可以到 61.44 MSPS。代价是动态范围约 48 dB。要求 <code>RxChannels = TxChannels = [1 2]</code>；可以继续用 single 输出，<code>int8</code> 只是最省内存的选择。</p>
+<p><code>IQBits = 8</code> 让每个样点在 USB 上只占 2 字节（12-bit 为 3 字节）。在 FPGA <code>CH32H417_IP 0x01030003+</code>（<code>iq8_all_modes=1</code>）上支持<strong>全部通道模式</strong>（<code>1R</code>、<code>1T</code>、<code>2R</code>、<code>2T</code>、<code>1T1R</code>、<code>2R1T</code>、<code>2T1R</code>、<code>2T2R</code>），并支持 122.88 MSPS 下 <code>1T1R</code> 全双工（双向合计约 490 MB/s）；旧位流仍要求 <code>RxChannels = TxChannels = [1 2]</code>。代价是动态范围约 48 dB；可以继续用 <code>single</code> 输出，<code>int8</code> 是最省内存的选择。</p>
 
 <h2>另请参阅</h2>
 <p class="seealso"><a href="omnicore.Device.receive.html">receive</a><a href="omnicore.Device.transmit.html">transmit</a><a href="omnicore.Device.html">omnicore.Device</a></p>

@@ -9,7 +9,7 @@
 
 | 状态 | 内容 |
 |---|---|
-| 已实机验证（macOS R2024b Apple Silicon；Windows 11 R2025a MSVC） | 设备与射频参数、单次采集与连续接收（含丢样报告与 `RxStream.command` 定时多突发）、突发 / 定时 / 循环发射、全双工、System object、Simulink、8bit 2T2R 61.44 MSPS、内部 PPS 对时、AD9361 硬件 FIR + `.ftr` + 6 级时钟链、FPGA Fastlock 跳频（10k/20k hops/s + 在线 `hopSetTiming` 热切）、单板环回 `multiSync`、流 `stats`、`powerStatus`、原始 SDK `command`、`firmwareInfo` / `firmwareQuery` |
+| 已实机验证（macOS R2024b Apple Silicon；Windows 11 R2025a MSVC） | 设备与射频参数、单次采集与连续接收（含丢样报告与 `RxStream.command` 定时多突发）、突发 / 定时 / 循环发射、全双工、System object、Simulink、全模式 8bit（`0x01030003`）、`122.88 MSPS` `1R1T` 超频、8bit 2T2R 61.44 MSPS、内部 PPS 对时、AD9361 硬件 FIR + `.ftr` + 6 级时钟链、FPGA Fastlock 跳频（10k/20k hops/s + 在线 `hopSetTiming` 热切）、单板环回 `multiSync`、流 `stats`、`powerStatus`、原始 SDK `command`、`firmwareInfo` / `firmwareQuery` |
 | 已实现、待专用硬件环境验证 | Linux、外部 10 MHz + PPS 线缆实测、物理多板级联/共源线缆同步（`omnicore.multiSync` 多机组）、CH32 EP0 实机写入（`firmwareUpdate` / 切 Bootloader）、Ctrl+C 打断长调用（`OCH_MATLAB_CTRL_C`）、R2018a 实际加载 |
 | 不支持 | Simulink 代码生成 |
 
@@ -22,7 +22,7 @@
 - 在 MATLAB“当前文件夹”中直接双击 **`OmniCoreSDR-<版本>.mltbx`** 即可安装（也可在命令行执行）：
 
 ```matlab
-matlab.addons.toolbox.installToolbox('OmniCoreSDR-1.0.4.mltbx');
+matlab.addons.toolbox.installToolbox('OmniCoreSDR-1.1.0.mltbx');
 omnicore.version()                      % Library、Header 版本一致
 omnicore.findDevices()                  % 列出已连接的设备
 ```
@@ -174,14 +174,14 @@ dev = omnicore.Device('IQBits', 8);               % 打开时就设好参数
 
 | 属性 | 范围 |
 |---|---|
-| `SampleRate` | 2.5e6 – 61.44e6 Hz，RX/TX 共用。时钟链做不到的速率取最近的整 Hz 值，读回属性可得实际值 |
+| `SampleRate` | 2.5e6 – 61.44e6 Hz（`1R1T` 超频最高 122.88e6 Hz），RX/TX 共用。超过 61.44e6 Hz 要求单通道 `1R1T` 模式（`overclock_122m=1`、FIR 旁路、宽带 BBF、禁用跳频）。时钟链做不到的速率取最近的整 Hz 值，读回属性可得实际值 |
 | `RxFrequency`、`TxFrequency` | 70e6 – 6e9 Hz |
 | `RxBandwidth`、`TxBandwidth` | 200e3 – 56e6 Hz |
 | `RxGain` | dB，1×2（标量设两个通道）。下限 −3；上限随 RX 本振频段：≤ 1.3 GHz 为 73，≤ 4 GHz 为 71，更高为 62。超过时压到上限并给 `omnicore:GainLimited` 警告；改频率后原增益超限也一样 |
 | `RxGainMode` | `'manual'`、`'fast'`、`'slow'`、`'hybrid'`；`RxGain` 只在 manual 下起作用 |
 | `TxGain` | dB，1×2，0 – 89.75，步进 0.25，等于 89.75 − 衰减（与 SoapySDR 插件、Pluto 一致）。只读的 `TxAttenuation` 给出对应衰减 |
 | `RxChannels`、`TxChannels` | `1`、`2`、`[1 2]` 或 `[]`（关闭该方向）。有流时不能改 |
-| `IQBits` | 12（默认）或 8。8bit 时 RX、TX 都必须是 `[1 2]`，见 [8bit USB IQ](iq8.md) |
+| `IQBits` | 12（默认）或 8。FPGA `0x01030003+` 支持全部通道模式（`1R/1T/2R/2T/1T1R/2R1T/2T1R/2T2R`），旧固件要求 RX、TX 都为 `[1 2]`；见 [8bit USB IQ](iq8.md) |
 
 超出范围的值报 `omnicore:InvalidArgument`，配置保持不变。同时改多个参数用 `configure(dev, Name, Value, ...)`：只下发一次，改采样率和带宽时流只暂停一次。
 

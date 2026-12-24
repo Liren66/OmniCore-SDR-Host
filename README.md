@@ -24,7 +24,7 @@ OmniCore Host (OCH) is the host-side software for **OmniCoreSDR** (AD9361 + Zynq
 
 ## Highlights
 
-- **Full-rate streaming** — 2T2R at up to 61.44 MSPS over USB 3.0 (8-bit), 44 MSPS at 12-bit; USB 2.0 High-Speed for lower rates. [Benchmarks](docs/benchmarks.md)
+- **Full-rate streaming & 122.88 MSPS overclock** — 2T2R at up to 61.44 MSPS (all-mode 8-bit) / 44 MSPS (12-bit), plus **1R1T overclock up to 122.88 MSPS** (1R/1T 12-bit or 8-bit, 1T1R 8-bit full duplex at ~490 MB/s) on FPGA `CH32H417_IP 1.3 (0x01030003+)`; USB 2.0 High-Speed for lower rates. [Benchmarks](docs/benchmarks.md) · [8-bit USB IQ](docs/iq8.md)
 - **Exact data boundaries** — every 16 KiB block carries a header and a 64-bit sample time, so dropped samples are counted exactly and gaps are marked with epochs.
 - **Hardware time** — PPS alignment, timed RX, timed TX bursts, and events stamped with sample time. [Timestamps](docs/timestamps.md)
 - **Multi-board sync** — daisy-chained or common 10 MHz + PPS, with lock checks and AD9361 multi-chip sync. [Multi-Board Sync](docs/multi-board-sync.md)
@@ -44,7 +44,7 @@ Download a package from [Releases](https://github.com/Liren66/OmniCore-SDR-Host/
 <details>
 <summary><b>Windows 10/11 x64</b></summary>
 
-Run `OmniCoreHost-1.0.4-win64-setup.exe`. It installs to `C:\Program Files\OmniCore Host` and adds itself to PATH, with `och.exe`, the runtime libraries, headers, MinGW/MSVC import libraries, the CMake package config, examples, documentation, and a driver helper:
+Run `OmniCoreHost-1.1.0-win64-setup.exe`. It installs to `C:\Program Files\OmniCore Host` and adds itself to PATH, with `och.exe`, the runtime libraries, headers, MinGW/MSVC import libraries, the CMake package config, examples, documentation, and a driver helper:
 
 ```powershell
 och-driver check      # check only, does not modify the system
@@ -59,10 +59,10 @@ See [Windows Installation](packaging/windows/INSTALL_WINDOWS.txt) for driver det
 <summary><b>Linux x86_64</b></summary>
 
 ```bash
-tar -xzf OmniCoreHost-1.0.4-linux-x86_64.tar.gz
-sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-linux /opt/omnicore/1.0.4
-sudo ln -sfn /opt/omnicore/1.0.4/bin/och /usr/local/bin/och
-sudo install -m 0644 /opt/omnicore/1.0.4/share/omnicore/60-omnicore.rules /etc/udev/rules.d/
+tar -xzf OmniCoreHost-1.1.0-linux-x86_64.tar.gz
+sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-linux /opt/omnicore/1.1.0
+sudo ln -sfn /opt/omnicore/1.1.0/bin/och /usr/local/bin/och
+sudo install -m 0644 /opt/omnicore/1.1.0/share/omnicore/60-omnicore.rules /etc/udev/rules.d/
 sudo udevadm control --reload-rules
 ```
 
@@ -76,10 +76,10 @@ Needs the system `libusb-1.0-0`. See [Installing on Linux and macOS](docs/instal
 No driver or Homebrew needed (libusb is statically linked):
 
 ```bash
-tar -xzf OmniCoreHost-1.0.4-macos-universal.tar.gz
+tar -xzf OmniCoreHost-1.1.0-macos-universal.tar.gz
 xattr -dr com.apple.quarantine OmniCoreHost-macos   # Gatekeeper quarantines browser downloads
-sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-macos /opt/omnicore/1.0.4
-sudo ln -sfn /opt/omnicore/1.0.4/bin/och /usr/local/bin/och
+sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-macos /opt/omnicore/1.1.0
+sudo ln -sfn /opt/omnicore/1.1.0/bin/och /usr/local/bin/och
 ```
 
 </details>
@@ -187,6 +187,24 @@ Highest sample rate with zero errors in `och bench` (OCH 0.6.1, Windows 11, USB 
 | 2 RX + 2 TX · 8-bit | 61.44 MSPS | 245.2 / 245.1 |
 
 The limit is the roughly 533 MB/s UHSIF bus between the FPGA and the CH32, shared by RX and TX. USB 2.0 High-Speed is stable at 14 MSPS single-channel, 3.5 MSPS for 2T2R 12-bit, and 5 MSPS for 2T2R 8-bit. Results depend on the host controller, port, and cable; see [Benchmarks](docs/benchmarks.md).
+
+All-mode 8-bit IQ (61.44 MSPS) and 1R1T overclock (122.88 MSPS) measured with `och bench` (5 s each, Windows 11, USB 3.0, FPGA `CH32H417_IP 0x01030003`, `SDK_CMD_1.4_20261225_OC122_IQ8ALL`, 2026-12-25, **0 overflows / 0 underflows / 0 errors** on every row):
+
+| Configuration | Sample rate / channel | RX / TX MB/s | Errors |
+|---|---:|---:|---:|
+| 1R (CH1 / CH2) · 8-bit | 61.44 MSPS | 122.90 / — · 122.47 / — | 0 |
+| 1T (CH1 / CH2) · 8-bit | 61.44 MSPS | — / 122.61 · — / 122.62 | 0 |
+| 2R / 2T · 8-bit | 61.44 MSPS | 245.72 / — · — / 245.13 | 0 |
+| 1T1R (CH1) · 8-bit | 61.44 MSPS | 122.62 / 122.63 | 0 |
+| 2R1T / 2T1R · 8-bit | 61.44 MSPS | 245.24 / 122.61 · 122.58 / 245.17 | 0 |
+| 2T2R · 8-bit | 61.44 MSPS | 245.21 / 245.16 | 0 |
+| 1R (CH1) · 12-bit overclock | **122.88 MSPS** | 367.71 / — | 0 |
+| 1R (CH1 / CH2) · 8-bit overclock | **122.88 MSPS** | 244.77 / — · 244.91 / — | 0 |
+| 1T (CH1) · 12-bit overclock | **122.88 MSPS** | — / 367.69 | 0 |
+| 1T (CH1) · 8-bit overclock | **122.88 MSPS** | — / 245.14 | 0 |
+| 1T1R (CH1) · 8-bit overclock | **122.88 MSPS** | 245.19 / 245.19 | 0 |
+
+Functional regression on `0x01030003`: `ctest` **13/13** passed, `live_verify_all` (6 standard SC8 loopbacks + 80/100/122.88 MSPS ch1/ch2 overclock, exact 40 MHz internal PPS spacing, regression to 2T2R 30.72 MSPS) **0 failures**, `hw_timestamp_test` at 30.72 & 61.44 MSPS **0 failures**, and live MATLAB R2025a (`omnicore_mex.mexw64`) all-mode IQ8 + 122.88 MSPS RX/TX **PASS**.
 
 ## C/C++ Development
 

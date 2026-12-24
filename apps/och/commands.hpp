@@ -93,8 +93,8 @@ namespace och_cli::commands {
                 scalar(direction + ".lo-frequency", direction + "_lo_freq", "RF local oscillator frequency",
                        numeric("frequency", "Hz", 70000000, 6000000000.0, 1, 1e-6, 6), "MHz");
                 scalar(direction + ".sample-rate", direction + "_samp_freq",
-                       "Shared RX/TX sample clock; changing either direction changes both; FIR/clock limits apply",
-                       numeric("sample-rate", "Hz", 1, 61440000));
+                       "Shared RX/TX sample clock; changing either direction changes both; >61.44..122.88 MSPS requires 1R1T overclock",
+                       numeric("sample-rate", "Hz", 1, 122880000));
                 v.back().shared_clock = true;
                 v.back().legacy_setter = v.back().setter;
                 v.back().setter = "clock_sample_rate=";
@@ -149,7 +149,7 @@ namespace och_cli::commands {
             auto iq_bits = numeric("bits", "bits", 8, 12, 4);
             iq_bits.values = {{"sc8", 8}, {"packed12", 12}};
             scalar("usb.iq-bits", "iq_format",
-                   "USB IQ precision: default 12; 8 requires both RX/TX channel masks=3 and USB TX source; stop both directions before switching",
+                   "USB IQ precision: default 12; 8 supported on all channel modes with CH32H417_IP 0x01030003+ (legacy: 2T2R USB TX only); stop both directions before switching",
                    iq_bits);
             query("usb.data-enabled", "usb_data_en", "RX/TX USB path enables in RX,TX order", "boolean pair");
             v.back().setter = "usb_data_en=";
@@ -159,8 +159,8 @@ namespace och_cli::commands {
                   "Hz");
             v.back().shared_clock = true;
             scalar("clock.sample-rate", "clock_sample_rate",
-                   "Set and verify a driver-generated shared RX/TX clock chain; FIR limits apply",
-                   numeric("sample-rate", "Hz", 1, 61440000));
+                   "Set and verify a driver-generated shared RX/TX clock chain; >61.44..122.88 MSPS requires 1R1T overclock",
+                   numeric("sample-rate", "Hz", 1, 122880000));
             v.back().query = "rx_samp_freq?";
             v.back().shared_clock = true;
             scalar("rgb.enabled", "rgb_enable",

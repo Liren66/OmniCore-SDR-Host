@@ -79,7 +79,18 @@ namespace {
         static const uint32_t dividers[7][4] = {{12, 3, 2, 2}, {8, 2, 2, 2}, {6, 3, 1, 2}, {4, 2, 2, 1},
                                                 {3, 3, 1, 1},  {2, 2, 1, 1}, {1, 1, 1, 1}};
         constexpr uint64_t min_adc = 25000000, max_adc = 640000000, max_dac = 320000000, max_bbpll = 1430000000;
-        if (!rate || rate > 61440000) return 0;
+        if (!rate || rate > 122880000) return 0;
+        if (rate > 61440000) {
+            if (rx_intdec != 1 || tx_intdec != 1) return 0;
+            const uint64_t adc = uint64_t(rate) * 4, dac = uint64_t(rate) * 2;
+            if (adc > max_adc || dac > max_dac) return 0;
+            uint64_t bbpll = 0;
+            for (uint32_t div = 64;; div >>= 1) {
+                bbpll = adc * div;
+                if (bbpll <= max_bbpll || div <= 2) break;
+            }
+            return bbpll;
+        }
         const uint64_t clkrf = uint64_t(rate) * rx_intdec, clktf = uint64_t(rate) * tx_intdec;
         int governor = 1;
         for (;;) {
@@ -642,7 +653,8 @@ void Device::enable_fir(unsigned r, unsigned t) {
 void Device::set_clock(const och_clock_config &c) {
     require(c.struct_size == sizeof c, OCH_INVALID, "clock config ABI mismatch");
     for (unsigned i = 0; i < 6; ++i) require(c.rx_hz[i] && c.tx_hz[i], OCH_INVALID, "clock rates must be positive");
-    require(c.rx_hz[5] == c.tx_hz[5] && c.rx_hz[5] <= 61440000 && c.rx_hz[0] == c.tx_hz[0], OCH_INVALID,
+    const uint32_t max_rate = supports_capability("overclock_122m") ? 122880000U : 61440000U;
+    require(c.rx_hz[5] == c.tx_hz[5] && c.rx_hz[5] <= max_rate && c.rx_hz[0] == c.tx_hz[0], OCH_INVALID,
             "shared RX/TX sample rate and BBPLL required");
     if (!reconfiguring_control) {
         require_capability("clock_config");
@@ -677,7 +689,9 @@ void Device::set_clock(const och_clock_config &c) {
     }
 }
 void Device::set_sample_rate(uint32_t rate) {
-    require(rate > 0 && rate <= 61440000, OCH_INVALID, "sample rate must be 1..61440000 Hz");
+    const uint32_t max_rate = supports_capability("overclock_122m") ? 122880000U : 61440000U;
+    require(rate > 0 && rate <= max_rate, OCH_INVALID,
+            max_rate > 61440000U ? "sample rate must be 1..122880000 Hz" : "sample rate must be 1..61440000 Hz");
     if (configured && (config.sample_rate == rate || requested_sample_rate == rate)) return;
     if (!reconfiguring_control) require_capability("clock_config");
     if ((rx || tx) && !reconfiguring_control) {
@@ -698,7 +712,8 @@ void Device::set_sample_rate(uint32_t rate) {
 // SDK still rejects it (model out of step with firmware), search the device
 // 1 Hz at a time as before.
 uint32_t Device::apply_sample_rate(uint32_t rate) {
-    constexpr uint32_t max_rate = 61440000, max_plan_offset = 4096, max_probe_offset = 64;
+    const uint32_t max_rate = supports_capability("overclock_122m") ? 122880000U : 61440000U;
+    constexpr uint32_t max_plan_offset = 4096, max_probe_offset = 64;
     const auto attempt = [&](uint32_t hz) {
         command("clock_sample_rate=" + std::to_string(hz), 15000);
         auto actual = get_clock();

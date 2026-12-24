@@ -12,8 +12,9 @@ classdef Device < handle
     %   the same open device; it is closed when the last such object is deleted.
     %
     %   Configuration properties (settable; each assignment reconfigures the device once):
-    %     SampleRate   Hz, 2.5e6 to 61.44e6, shared by RX, TX and both channels. The device
-    %                  rounds to its clock chain; read the property back for the applied value.
+    %     SampleRate   Hz, 2.5e6 to 61.44e6 (up to 122.88e6 in single-channel 1R1T overclock mode,
+    %                  with FIR bypassed and wideband BBF), shared by RX, TX and both channels. The
+    %                  device rounds to its clock chain; read the property back for the applied value.
     %     RxFrequency  Hz, 70e6 to 6e9, one LO for both RX channels.  TxFrequency likewise for TX.
     %     RxBandwidth  Hz, 200e3 to 56e6.  TxBandwidth likewise.
     %     RxGain       dB, 1x2 (one per channel; a scalar sets both), -3 up to 73 / 71 / 62 dB for
@@ -23,8 +24,8 @@ classdef Device < handle
     %     TxGain       dB, 1x2, 0 to 89.75 in 0.25 dB steps; TxGain = 89.75 - attenuation.
     %     RxChannels   [1], [2], [1 2] or [] (receiver off).  TxChannels likewise.
     %                  Change only while no stream exists.
-    %     IQBits       12 (default) or 8. 8 doubles the USB sample rate headroom and needs
-    %                  RxChannels = TxChannels = [1 2].
+    %     IQBits       12 (default) or 8. 8 reduces USB wire size to 2 B/sample across all channel
+    %                  modes (1R/1T/2R/2T/1T1R/2R1T/2T1R/2T2R) on FPGA 0x01030003+ (legacy: 2T2R only).
     %   Use configure(DEV, Name, Value, ...) to change several at once with a single
     %   reconfiguration (a sample-rate and bandwidth change then pauses streams only once).
     %

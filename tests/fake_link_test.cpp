@@ -456,6 +456,128 @@ namespace {
         s->stop(0);
         b.device.destroy_stream(s);
     }
+    void test_iq8_all_modes_and_overclock() {
+        std::puts("[OC/IQ8] all-mode 8-bit IQ (8184 single) and 122.88 MSPS ordering");
+        using namespace och::dsp;
+
+        // Legacy firmware without iq8_all_modes/overclock_122m rejects non-2T2R IQ8 and >61.44M.
+        {
+            auto link = std::make_unique<FakeLink>();
+            link->system_info = "transport=framed16k firmware=OLD hw_time=1 iq_format=1 iq8_2t2r=1";
+            och_device d;
+            d.attach(std::move(link));
+            auto c = default_config();
+            c.usb_iq_bits = 8;
+            c.rx_mask = 1;
+            c.tx_mask = 0;
+            CHECK(code_of([&] { d.configure(c); }) == OCH_UNSUPPORTED);
+            c = default_config();
+            c.rx_mask = 1;
+            c.tx_mask = 0;
+            c.sample_rate = 122880000;
+            CHECK(code_of([&] { d.configure(c); }) == OCH_UNSUPPORTED);
+        }
+
+        // New firmware: all IQ8 modes accepted, 8184-sample single-channel IQ8 RX works,
+        // >61.44M rejects dual channels, and 122.88M(1R)->61.44M(2T2R) lowers rate first.
+        {
+            auto raw = std::make_unique<FakeLink>();
+            auto *fl = raw.get();
+            unsigned iq_bits = 12;
+            uint32_t rate = 30720000;
+            std::vector<std::string> seq;
+            fl->system_info =
+                    "transport=framed16k firmware=NEW hw_time=1 iq_format=1 iq8_2t2r=1 iq8_all_modes=1 clock_config=1 overclock_122m=1";
+            fl->on_command = [&](const std::string &cmd) -> std::optional<std::string> {
+                seq.push_back(cmd);
+                if (cmd.rfind("iq_format=", 0) == 0) {
+                    iq_bits = static_cast<unsigned>(std::stoul(cmd.substr(10)));
+                    return "ok";
+                }
+                if (cmd == "iq_format?") {
+                    const std::string b = std::to_string(iq_bits);
+                    return "iq_format=" + b + " requested=" + b + " applied=" + b +
+                           " supported=12,8 cfg_busy=0 cfg_error=0 verified=1 scope=all";
+                }
+                if (cmd.rfind("clock_sample_rate=", 0) == 0) {
+                    rate = static_cast<uint32_t>(std::stoul(cmd.substr(18)));
+                    return "clock_sample_rate=" + std::to_string(rate) + " verified=1";
+                }
+                if (cmd == "clock_chain?") {
+                    const auto r = std::to_string(rate);
+                    const std::string ch = "983040000,491520000,245760000,122880000," + r + "," + r;
+                    return "ref=40000000 rx=" + ch + " tx=" + ch;
+                }
+                if (cmd == "fir_enable=0,0") return "ok";
+                return std::nullopt;
+            };
+            och_device d;
+            d.attach(std::move(raw));
+            CHECK(d.info.max_sample_rate == 122880000);
+
+            // Reject dual channel > 61.44M
+            auto bad = default_config();
+            bad.rx_mask = 3;
+            bad.tx_mask = 0;
+            bad.sample_rate = 122880000;
+            CHECK(code_of([&] { d.configure(bad); }) == OCH_INVALID);
+
+            // All 8 channel combinations in 8-bit mode at 61.44M
+            const std::pair<uint32_t, uint32_t> modes[] = {{1, 0}, {0, 1}, {3, 0}, {0, 3},
+                                                           {1, 1}, {3, 1}, {1, 3}, {3, 3}};
+            for (const auto &m: modes) {
+                auto c = default_config();
+                c.usb_iq_bits = 8;
+                c.sample_rate = 61440000;
+                c.rx_mask = m.first;
+                c.tx_mask = m.second;
+                d.configure(c);
+                CHECK(d.configured && d.config.usb_iq_bits == 8 && d.config.rx_mask == m.first &&
+                      d.config.tx_mask == m.second);
+            }
+
+            // 1R 8-bit @ 122.88M streaming 8184 samples/block
+            auto oc = default_config();
+            oc.usb_iq_bits = 8;
+            oc.sample_rate = 122880000;
+            oc.rx_mask = 1;
+            oc.tx_mask = 0;
+            d.configure(oc);
+            CHECK(d.configured && d.config.sample_rate == 122880000);
+            auto a = stream_args(OCH_RX, 16384);
+            a.format = OCH_SC8;
+            auto *s = d.create_stream<och_stream>(a);
+            s->start();
+            fl->feed_rx(FakeLink::rx_block(frame_rx_time_valid | frame_rx_sob | frame_rx_eob, 0, 8184, 5000, 2, 7));
+            std::vector<uint8_t> buf(8184 * 2);
+            och_metadata meta{};
+            meta.struct_size = sizeof meta;
+            size_t got = 0;
+            CHECK(s->recv(buf.data(), 8184, &got, &meta, 2000) == OCH_OK);
+            CHECK(got == 8184 && meta.time_ticks == 5000 && meta.tick_rate == 122880000 && buf[0] == 7);
+            s->stop(0);
+            d.destroy_stream(s);
+
+            // Transition 122.88M (1R 8-bit) -> 61.44M (2T2R 8-bit): rate MUST drop before rx_channel=3
+            seq.clear();
+            auto dual = default_config();
+            dual.usb_iq_bits = 8;
+            dual.sample_rate = 61440000;
+            dual.rx_mask = 3;
+            dual.tx_mask = 3;
+            d.configure(dual);
+            auto idx_of = [&](const std::string &cmd) -> size_t {
+                for (size_t i = 0; i < seq.size(); ++i)
+                    if (seq[i] == cmd) return i;
+                return seq.size();
+            };
+            const size_t i_rate = idx_of("clock_sample_rate=61440000");
+            const size_t i_rx3 = idx_of("rx_channel=3");
+            const size_t i_tx3 = idx_of("tx_channel=3");
+            CHECK(i_rate < seq.size() && i_rx3 < seq.size() && i_tx3 < seq.size());
+            CHECK(i_rate < i_rx3 && i_rate < i_tx3);
+        }
+    }
 } // namespace
 
 int main() {
@@ -470,6 +592,7 @@ int main() {
     test_unplug();
     test_uneven_transfer_size();
     test_rx_transfer_alignment();
+    test_iq8_all_modes_and_overclock();
     std::printf("FAKE LINK TEST: %s (%d failures)\n", failures ? "FAIL" : "PASS", failures);
     return failures ? 1 : 0;
 }

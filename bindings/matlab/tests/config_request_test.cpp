@@ -95,18 +95,73 @@ int main() {
         expect(apply(c, off, w).rx_mask == 0, "empty channel list disables the direction (TX still on)");
         expect(mask_channels(3) == std::vector<double>({1, 2}) && mask_channels(0).empty(), "masks back to lists");
     }
-    { // IQBits 8 forces both directions to both channels, and rejects anything else.
+    { // IQBits 8 works across all channel modes and preserves existing masks when omitted.
+        Warnings w;
         ConfigRequest r;
         r.iq_bits = 8;
-        Warnings w;
         const och_config c = apply(base, r, w);
-        expect(c.usb_iq_bits == 8 && c.rx_mask == 3 && c.tx_mask == 3, "8-bit sets 2R2T");
-        ConfigRequest bad = r;
-        bad.tx_channels = std::vector<double>{1};
-        expect(rejects(base, bad), "8-bit with one TX channel");
-        ConfigRequest later;
-        later.rx_channels = std::vector<double>{1};
-        expect(rejects(c, later), "channel change while in 8-bit mode");
+        expect(c.usb_iq_bits == 8 && c.rx_mask == base.rx_mask && c.tx_mask == base.tx_mask,
+               "8-bit preserves existing 2R mask");
+        const struct {
+            std::vector<double> rx, tx;
+            uint32_t rxm, txm;
+            const char *label;
+        } modes[] = {
+            {{1}, {}, 1, 0, "8-bit 1R ch1"},
+            {{2}, {}, 2, 0, "8-bit 1R ch2"},
+            {{}, {1}, 0, 1, "8-bit 1T ch1"},
+            {{}, {2}, 0, 2, "8-bit 1T ch2"},
+            {{1, 2}, {}, 3, 0, "8-bit 2R"},
+            {{}, {1, 2}, 0, 3, "8-bit 2T"},
+            {{1}, {1}, 1, 1, "8-bit 1T1R"},
+            {{1, 2}, {1}, 3, 1, "8-bit 2R1T"},
+            {{1}, {1, 2}, 1, 3, "8-bit 2T1R"},
+            {{1, 2}, {1, 2}, 3, 3, "8-bit 2T2R"},
+        };
+        for (const auto &m: modes) {
+            ConfigRequest rm;
+            rm.iq_bits = 8;
+            rm.rx_channels = m.rx;
+            rm.tx_channels = m.tx;
+            const och_config cm = apply(base, rm, w);
+            expect(cm.usb_iq_bits == 8 && cm.rx_mask == m.rxm && cm.tx_mask == m.txm, m.label);
+        }
+    }
+    { // Overclock (>61.44..122.88 MSPS) requires single-channel 1R1T.
+        Warnings w;
+        expect(rejects(base, [] {
+                   ConfigRequest r;
+                   r.sample_rate = 122.88e6;
+                   return r;
+               }()),
+               "122.88M rejected on 2R");
+        ConfigRequest r1r;
+        r1r.sample_rate = 122.88e6;
+        r1r.rx_channels = std::vector<double>{1};
+        r1r.tx_channels = std::vector<double>{};
+        expect(apply(base, r1r, w).sample_rate == 122880000, "122.88M 1R ch1 accepted");
+        ConfigRequest r1r2 = r1r;
+        r1r2.rx_channels = std::vector<double>{2};
+        expect(apply(base, r1r2, w).rx_mask == 2, "122.88M 1R ch2 accepted");
+        ConfigRequest r1t;
+        r1t.sample_rate = 122.88e6;
+        r1t.rx_channels = std::vector<double>{};
+        r1t.tx_channels = std::vector<double>{1};
+        expect(apply(base, r1t, w).tx_mask == 1, "122.88M 1T accepted");
+        ConfigRequest r1t1r;
+        r1t1r.sample_rate = 122.88e6;
+        r1t1r.rx_channels = std::vector<double>{1};
+        r1t1r.tx_channels = std::vector<double>{1};
+        r1t1r.iq_bits = 8;
+        const och_config oc = apply(base, r1t1r, w);
+        expect(oc.sample_rate == 122880000 && oc.rx_mask == 1 && oc.tx_mask == 1 && oc.usb_iq_bits == 8,
+               "122.88M 1T1R IQ8 accepted");
+        ConfigRequest two_rx;
+        two_rx.rx_channels = std::vector<double>{1, 2};
+        expect(rejects(oc, two_rx), "2R rejected while at 122.88M");
+        ConfigRequest two_tx;
+        two_tx.tx_channels = std::vector<double>{1, 2};
+        expect(rejects(oc, two_tx), "2T rejected while at 122.88M");
     }
     { // Out-of-range values are errors, not silent clamps.
         auto one = [&](auto set) {
@@ -115,7 +170,7 @@ int main() {
             return rejects(base, r);
         };
         expect(one([](ConfigRequest &r) { r.sample_rate = 1e6; }), "sample rate too low");
-        expect(one([](ConfigRequest &r) { r.sample_rate = 70e6; }), "sample rate too high");
+        expect(one([](ConfigRequest &r) { r.sample_rate = 130e6; }), "sample rate too high");
         expect(one([](ConfigRequest &r) { r.rx_frequency = 50e6; }), "frequency too low");
         expect(one([](ConfigRequest &r) { r.tx_frequency = 6.1e9; }), "frequency too high");
         expect(one([](ConfigRequest &r) { r.rx_bandwidth = 100e3; }), "bandwidth too low");

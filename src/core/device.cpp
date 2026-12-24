@@ -61,6 +61,7 @@ void Device::attach(std::unique_ptr<Link> opened) {
     copy_text(info.firmware, sizeof info.firmware, value(s, "firmware"));
     capabilities = s;
     info.hardware_timestamps = supports_capability("hw_time") ? 1 : 0;
+    if (supports_capability("overclock_122m")) info.max_sample_rate = 122880000;
     command("usb_stop!");
     if (supports_capability("hop")) command("hop_stop!", 3000);
     hop_active = false;

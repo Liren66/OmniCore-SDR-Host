@@ -9,7 +9,30 @@ This page collects measured data for OmniCore Host: USB throughput (USB3 / USB2,
 
 Throughput is measured with `och bench` and averaged over the whole stream lifetime (including start/stop overhead); MB/s is decimal. Theoretical wire rate = sample rate × channels × bytes per sample (3 for 12-bit, 2 for 8-bit). "Errors" is the sum of host drops, USB transfer errors, device overflows / underflows, lost events, and TX starvation.
 
-## USB 3.0 · Windows · framed transport (current)
+## USB 3.0 · All-mode 8-bit & 122.88 MSPS 1R1T Overclock (2026-12-25)
+
+FPGA `CH32H417_IP 1.3 (0x01030003)`, SDK `SDK_CMD_1.4_20261225_OC122_IQ8ALL`, CH32 bridge `1.0.1`, Windows 11, USB 3.0 SuperSpeed (5.0 Gbit/s, `libusbK`), `och bench --seconds 5 --json`. Every row completed with `stability.pass=true`, **0 overflows, 0 underflows, and 0 errors**:
+
+| Configuration | Sample rate / channel | RX / TX MB/s | Theoretical MB/s | Headers (RX) | Errors |
+|---|---:|---:|---:|---:|---:|
+| 1R (CH1) · 8-bit | 61.44 MSPS | 122.90 / — | 122.88 | 37,572 | 0 |
+| 1R (CH2) · 8-bit | 61.44 MSPS | 122.47 / — | 122.88 | 37,596 | 0 |
+| 1T (CH1) · 8-bit | 61.44 MSPS | — / 122.61 | 122.88 | — | 0 |
+| 1T (CH2) · 8-bit | 61.44 MSPS | — / 122.62 | 122.88 | — | 0 |
+| 2R · 8-bit | 61.44 MSPS | 245.72 / — | 245.76 | 75,372 | 0 |
+| 2T · 8-bit | 61.44 MSPS | — / 245.13 | 245.76 | — | 0 |
+| 1T1R (CH1) · 8-bit | 61.44 MSPS | 122.62 / 122.63 | 122.88 / 122.88 | 37,920 | 0 |
+| 2R1T (RX 1,2 / TX 1) · 8-bit | 61.44 MSPS | 245.24 / 122.61 | 245.76 / 122.88 | 75,396 | 0 |
+| 2T1R (RX 1 / TX 1,2) · 8-bit | 61.44 MSPS | 122.58 / 245.17 | 122.88 / 245.76 | 37,860 | 0 |
+| 2T2R · 8-bit | 61.44 MSPS | 245.21 / 245.16 | 245.76 / 245.76 | 75,552 | 0 |
+| 1R (CH1) · 12-bit overclock | **122.88 MSPS** | 367.71 / — | 368.64 | 112,776 | 0 |
+| 1R (CH1) · 8-bit overclock | **122.88 MSPS** | 244.77 / — | 245.76 | 75,612 | 0 |
+| 1R (CH2) · 8-bit overclock | **122.88 MSPS** | 244.91 / — | 245.76 | 75,324 | 0 |
+| 1T (CH1) · 12-bit overclock | **122.88 MSPS** | — / 367.69 | 368.64 | — | 0 |
+| 1T (CH1) · 8-bit overclock | **122.88 MSPS** | — / 245.14 | 245.76 | — | 0 |
+| 1T1R (CH1) · 8-bit overclock | **122.88 MSPS** | 245.19 / 245.19 | 245.76 / 245.76 | 75,468 | 0 |
+
+## USB 3.0 · Windows · framed transport (baseline)
 
 Firmware v2026.11.07.1 (`CH32H417_IP` 1.3, same bitstream as v2026.11.07), OCH 0.6.1, Windows 11, USB 3.0, 2026-11-07. Highest sample rate with zero errors in `och bench`: first a fine sweep in 0.5 MS/s steps (10 s × 2–3 runs per setting), then a 300-second run at the highest setting. USB MB/s includes the 16 B header per block; the theoretical value does not.
 
@@ -98,6 +121,9 @@ och bench --rx --tx --channels 1,2 --iq-bits 8 --sample-rate 5M --seconds 300 --
 
 | Item | Platform | Result |
 |---|---|---|
+| Hardware timestamps (`0x01030003`) | Windows | `hw_timestamp_test` passes all 6 checks at both 30.72 MSPS (constant 11 samples / 0.358 µs loopback latency) and 61.44 MSPS (11 samples / 0.179 µs), 0 gaps / 0 mismatches |
+| All-mode IQ8 & 122.88 MSPS overclock (`0x01030003`) | Windows | `live_verify_all`: **PASS (0 failures)** — bit-exact SC8 BIST loopback (4096 samples, `bad=0`) across `1T1R ch1/ch2`, `2R1T`, `2T1R`, `2T2R` @ 30.72/61.44 MSPS and `80/100/122.88 MSPS` (`ch1` & `ch2`); exact 40 MHz internal PPS tick spacing (`80,000,000`, `100,000,000`, `122,880,000`); clean regression back to `2T2R @ 30.72 MSPS` (`0x3F6=0x00`) |
+| MATLAB R2025a MEX live test (`0x01030003`) | Windows | `omnicore_mex.mexw64` (MSVC 2022): **PASS** — all 7 IQ8 channel modes @ 61.44 MSPS (`int8` RX, 0 overflow), `122.88 MSPS` 1R 12-bit (`int16` RX, 0 overflow), dual-channel rejection at 122.88 MSPS, `122.88 MSPS` 1T1R 8-bit RX/TX (0 overflow, 0 underflow), clean return to `30.72 MSPS` 2R2T |
 | Hardware timestamps (0.6.0) | Windows | All 6 checks of `hw_timestamp_test` pass: internal PPS interval exactly equals the sample rate (61.44 / 30.72 / 7.68 MSPS), PPS loading is exact, RX timestamps are continuous, the first sample of timed RX is exact, timed TX through the data-port loopback has a constant delay from burst to burst, and late bursts are not transmitted |
 | Digital interface self-test | Windows / Linux | RX PRBS and TX digital loopback pass |
 | CLI functional checks | Linux | 20 / 20 pass: device info, clocks, FIR, temperature, SC16 / FC32 / packed12 capture and metadata, exclusive access, Ctrl+C exit and reopen, file protection, looped playback, invalid arguments |

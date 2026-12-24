@@ -113,7 +113,8 @@ std::string OmniCoreDevice::readSensor(int direction, size_t channel, const std:
 
 SoapySDR::ArgInfoList OmniCoreDevice::getSettingInfo() const {
     using T = SoapySDR::ArgInfo;
-    auto iq = arg("iq_bits", "USB IQ bits", T::INT, "USB sample width; 8 needs 2RX+2TX. Change only without streams",
+    auto iq = arg("iq_bits", "USB IQ bits", T::INT,
+                  "USB sample width; 8 supports all channel modes on FPGA 0x01030003+ (legacy: 2RX+2TX). Change only without streams",
                   "bits", {"12", "8"});
     iq.value = "12";
     auto agc = arg("rx_agc_mode", "RX AGC mode", T::STRING, "AD9361 gain control mode; manual turns AGC off", "",
@@ -138,10 +139,7 @@ void OmniCoreDevice::writeSetting(const std::string &key, const std::string &val
     if (key == "iq_bits") {
         const unsigned long bits = std::stoul(value);
         if (bits != 8 && bits != 12) throw std::invalid_argument("iq_bits must be 8 or 12");
-        reconfigure([&](och_config &c) {
-            c.usb_iq_bits = uint32_t(bits);
-            if (bits == 8) c.rx_mask = c.tx_mask = 3;
-        });
+        reconfigure([&](och_config &c) { c.usb_iq_bits = uint32_t(bits); });
         return;
     }
     if (key == "rx_agc_mode") {

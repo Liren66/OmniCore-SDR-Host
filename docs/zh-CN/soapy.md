@@ -45,7 +45,7 @@ Homebrew 升级 SoapySDR 的次版本后（例如 0.8 → 0.9），需要重新�
 **只编插件**（已经安装了 OCH，例如 Linux 包或 Windows 安装包）：
 
 ```bash
-cmake -S bindings/soapy -B build-soapy -DCMAKE_PREFIX_PATH=/opt/omnicore/1.0.4
+cmake -S bindings/soapy -B build-soapy -DCMAKE_PREFIX_PATH=/opt/omnicore/1.1.0
 cmake --build build-soapy -j
 ```
 
@@ -67,7 +67,7 @@ SoapySDRUtil --probe="driver=omnicore"
 |---|---|---|
 | `serial` | 序列号 | 多块板时选择其中一块；不写时只接一块板才能打开 |
 | `rx_mask`、`tx_mask` | 0–3 | 打开时就设好两个方向的通道（1 = 通道 0，2 = 通道 1，3 = 两个）。**GNU Radio 全双工必须写**，见下文 |
-| `iq_bits` | 12 / 8 | USB 样点位宽；8 要求两个方向都是双通道 |
+| `iq_bits` | 12 / 8 | USB 样点位宽；8 在 FPGA `0x01030003+` 上支持全部通道模式（旧固件要求两个方向都是双通道） |
 | `clock_source` | `internal` / `external` | 10 MHz 参考 |
 | `time_source` | `none` / `external` / `internal` / `sync` | PPS 时间源 |
 
@@ -77,7 +77,7 @@ OCH 对设备有跨进程独占锁：插件打开设备期间，`och` 命令行�
 
 | Soapy 接口 | 范围 | 共享关系 |
 |---|---|---|
-| 采样率 | 2.5 – 61.44 MSPS | RX、TX 和两个通道共用一个；无法精确实现的速率改用最近的整 Hz 速率并在日志中提示 |
+| 采样率 | 2.5 – 61.44 MSPS（`1R1T` 超频最高 122.88 MSPS） | RX、TX 和两个通道共用一个；超过 61.44 MSPS 要求单通道 `1R1T`（`overclock_122m=1`）；无法精确实现的速率改用最近的整 Hz 速率并在日志中提示 |
 | 频率（元件 `RF`） | 70 MHz – 6 GHz | 同一方向两个通道共用一个 LO |
 | 带宽 | 200 kHz – 56 MHz | 同一方向两个通道共用 |
 | RX 增益（元件 `PGA`） | −3 dB 到 73 dB（RX 本振 ≤ 1.3 GHz）/ 71 dB（1.3–4 GHz）/ 62 dB（> 4 GHz），步进 1 | 每通道独立；`getGainRange` 按当前 RX 频率返回上限，设得更高会被压到上限，改频率时已设的增益超过新频段上限也会自动降下来（日志里有提示） |

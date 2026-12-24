@@ -27,7 +27,7 @@ Conclusions use status tags: `OK` (success / no faults), `INFO`, `WARN` (device 
    / / / / __ `__ \/ __ \/ / /   / __ \/ ___/ _ \   \__ \/ / / / /_/ /
   / /_/ / / / / / / / / / / /___/ /_/ / /  /  __/  ___/ / /_/ / _, _/
   \____/_/ /_/ /_/_/ /_/_/\____/\____/_/   \___/  /____/_____/_/ |_|
-  OmniCore Host 1.0.4  |  OmniCoreSDR control and IQ streaming  |  ABI 1
+  OmniCore Host 1.1.0  |  OmniCoreSDR control and IQ streaming  |  ABI 1
 
 ━━ DEVICE ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
@@ -184,7 +184,7 @@ The host cannot use this to determine the physical level of the board's LED pin 
 
 | Argument | Meaning |
 |---|---|
-| --sample-rate 61.44M | Per-channel sample rate in Hz; shared by RX/TX |
+| --sample-rate 61.44M | Per-channel sample rate in Hz; shared by RX/TX (up to `122.88M` in single-channel `1R1T` overclock mode with `overclock_122m=1`) |
 | --channels 1 / 2 / 1,2 | Physical channels; dual channel by default |
 | --rx-channels / --tx-channels | Per-direction selection for bench/config |
 | --lo-frequency 1G | Set both RX/TX LO, Hz |
@@ -195,7 +195,7 @@ The host cannot use this to determine the physical level of the board's LED pin 
 | --agc manual/fast/slow/hybrid | Receive gain mode; explicit arguments take priority |
 | --attenuation 10 | Attenuation of both TX in dB |
 | --format packed12/sc16/fc32/sc8 | File or application format; rx/tx default to sc16; sc8 needs the 8-bit wire |
-| --iq-bits 12/8 | USB wire precision, 12 by default; 8 needs bench --rx --tx and channels 1,2 in both directions |
+| --iq-bits 12/8 | USB wire precision, 12 by default; 8 supports all channel modes (`1R/1T/2R/2T/1T1R/2R1T/2T1R/2T2R`) on FPGA `0x01030003+` (legacy: `2T2R` USB TX only) |
 | --seconds 10 | Duration; 0 means until Ctrl+C |
 | --buffer-mib 64 | Host queue size per direction in MiB, at most 512 |
 | --queue 32 | Parallel USB requests per direction |
@@ -246,7 +246,7 @@ och bench --rx --tx --sample-rate 30.72M --channels 1,2 --seconds 30 --json
 och bench --rx --tx --sample-rate 61.44M --rx-channels 1 --tx-channels 2 --seconds 30
 ~~~
 
-You must choose --rx, --tx, or both. bench uses the native wire format: packed12 by default for 12-bit; `--iq-bits 8` defaults to sc8 and requires `--rx --tx --channels 1,2`. There is no disk I/O and no floating-point conversion. usb_MBps is decimal MB/s including session start/stop overhead; it is not a peak taken over a steady window only, and the byte rate alone cannot prove the RF waveform is correct. `och get usb.iq-bits` queries the format, and `och set usb.iq-bits 8|12` changes it after streams are stopped; channel and source restrictions are verified by the SDK, and normal streams use `--iq-bits` to coordinate the configuration automatically. See [8-bit extension](iq8.md).
+You must choose --rx, --tx, or both. bench uses the native wire format: packed12 by default for 12-bit; `--iq-bits 8` defaults to sc8 and supports all channel modes on FPGA `0x01030003+` (legacy bitstreams require `--rx --tx --channels 1,2`). There is no disk I/O and no floating-point conversion. usb_MBps is decimal MB/s including session start/stop overhead; it is not a peak taken over a steady window only, and the byte rate alone cannot prove the RF waveform is correct. `och get usb.iq-bits` queries the format, and `och set usb.iq-bits 8|12` changes it after streams are stopped; channel and source restrictions are verified by the SDK, and normal streams use `--iq-bits` to coordinate the configuration automatically. See [8-bit extension](iq8.md).
 
 ## Exit status
 

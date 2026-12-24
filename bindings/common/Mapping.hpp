@@ -11,9 +11,11 @@
 namespace omnicore_bindings {
     // Sample rate range offered to applications. The lower bound is a conservative value above
     // the AD9361 no-FIR minimum (about 2.083 MSPS); lower rates need FIR decimation and are not
-    // advertised until they are verified on hardware.
+    // advertised until they are verified on hardware. Rates above 61.44 MSPS up to 122.88 MSPS
+    // require single-channel 1R1T overclock mode (FIR bypassed, wideband BBF).
     constexpr double min_sample_rate = 2.5e6;
-    constexpr double max_sample_rate = 61.44e6;
+    constexpr double max_standard_sample_rate = 61.44e6;
+    constexpr double max_sample_rate = 122.88e6;
 
     constexpr double min_frequency = 70e6, max_frequency = 6e9;
     constexpr double min_bandwidth = 200e3, max_bandwidth = 56e6;
