@@ -536,14 +536,28 @@ namespace {
                       d.config.tx_mask == m.second);
             }
 
-            // 1R 8-bit @ 122.88M streaming 8184 samples/block
+            // 1R 8-bit @ 122.88M streaming 8184 samples/block; bandwidth MUST be sent before overclock rate
+            // so sdr_fir_program's wideband BBF override is not wiped out by a trailing bandwidth command.
+            auto idx_of = [&](const std::string &cmd) -> size_t {
+                for (size_t i = 0; i < seq.size(); ++i)
+                    if (seq[i] == cmd) return i;
+                return seq.size();
+            };
+            seq.clear();
             auto oc = default_config();
             oc.usb_iq_bits = 8;
             oc.sample_rate = 122880000;
+            oc.rx_bandwidth = 56000000;
+            oc.tx_bandwidth = 56000000;
             oc.rx_mask = 1;
             oc.tx_mask = 0;
             d.configure(oc);
             CHECK(d.configured && d.config.sample_rate == 122880000);
+            const size_t i_oc_rxbw = idx_of("rx_rf_bandwidth=56000000");
+            const size_t i_oc_txbw = idx_of("tx_rf_bandwidth=56000000");
+            const size_t i_oc_rate = idx_of("clock_sample_rate=122880000");
+            CHECK(i_oc_rxbw < seq.size() && i_oc_txbw < seq.size() && i_oc_rate < seq.size());
+            CHECK(i_oc_rxbw < i_oc_rate && i_oc_txbw < i_oc_rate);
             auto a = stream_args(OCH_RX, 16384);
             a.format = OCH_SC8;
             auto *s = d.create_stream<och_stream>(a);
@@ -566,11 +580,6 @@ namespace {
             dual.rx_mask = 3;
             dual.tx_mask = 3;
             d.configure(dual);
-            auto idx_of = [&](const std::string &cmd) -> size_t {
-                for (size_t i = 0; i < seq.size(); ++i)
-                    if (seq[i] == cmd) return i;
-                return seq.size();
-            };
             const size_t i_rate = idx_of("clock_sample_rate=61440000");
             const size_t i_rx3 = idx_of("rx_channel=3");
             const size_t i_tx3 = idx_of("tx_channel=3");

@@ -2,6 +2,12 @@
 
 Features added in each release. For matching firmware versions see [Firmware Compatibility](docs/firmware-compatibility.md); for measured data see [Benchmarks](docs/benchmarks.md). The C ABI has been 1 throughout: new fields are always appended to the end of a struct or take over a previously reserved slot, and stay compatible with older callers through `struct_size`. New functions need a library that includes those exports.
 
+## 1.1.1 (2026-12-25)
+
+- **Preserve wideband analog BBF during 122.88 MSPS `1R1T` overclock**:
+  - Updated `Device::apply_config()` (`src/core/configuration.cpp`) to send `rx_rf_bandwidth=` / `tx_rf_bandwidth=` **before** `clock_sample_rate=` when entering or staying above `61.44 MSPS`, preventing trailing bandwidth commands from overwriting the widened AD9361 analog BBF / TIA / TX secondary filter (works with both `v2026.12.25` and `v2026.12.25.1` firmware).
+  - Added command ordering assertion in `tests/fake_link_test.cpp` (`ctest` 13/13 PASS) and live hardware register/PSD verification at `122.88 MSPS`.
+
 ## 1.1.0 (2026-12-25)
 
 - **All-mode USB 3.0 8-bit IQ (`1R/1T/2R/2T/1T1R/2R1T/2T1R/2T2R`)**:

@@ -229,6 +229,11 @@ void Device::apply_config(const och_config &c) {
             set_iq_bits(*this, 8);
         }
         if (full && supports_capability("fir_upload")) command("fir_enable=0,0", 15000);
+        const bool bw_before_rate = !lower_rate_first && c.sample_rate > 61440000;
+        if (bw_before_rate) {
+            if (full || c.rx_bandwidth != before.rx_bandwidth) command("rx_rf_bandwidth=" + std::to_string(c.rx_bandwidth));
+            if (full || c.tx_bandwidth != before.tx_bandwidth) command("tx_rf_bandwidth=" + std::to_string(c.tx_bandwidth));
+        }
         if (!lower_rate_first && (full || c.sample_rate != before.sample_rate)) {
             if (supports_capability("clock_config"))
                 applied_rate = apply_sample_rate(c.sample_rate);
@@ -238,8 +243,10 @@ void Device::apply_config(const och_config &c) {
             }
         }
         const bool gain_table_changed = tune_lo(c, before, full);
-        if (full || c.rx_bandwidth != before.rx_bandwidth) command("rx_rf_bandwidth=" + std::to_string(c.rx_bandwidth));
-        if (full || c.tx_bandwidth != before.tx_bandwidth) command("tx_rf_bandwidth=" + std::to_string(c.tx_bandwidth));
+        if (!bw_before_rate) {
+            if (full || c.rx_bandwidth != before.rx_bandwidth) command("rx_rf_bandwidth=" + std::to_string(c.rx_bandwidth));
+            if (full || c.tx_bandwidth != before.tx_bandwidth) command("tx_rf_bandwidth=" + std::to_string(c.tx_bandwidth));
+        }
         tune_gain(c, before, full, gain_table_changed);
         if (full || c.sample_rate != before.sample_rate) {
             const auto clocks = get_clock();
