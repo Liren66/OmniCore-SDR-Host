@@ -171,8 +171,17 @@ int main() {
         };
         expect(one([](ConfigRequest &r) { r.sample_rate = 1e6; }), "sample rate too low");
         expect(one([](ConfigRequest &r) { r.sample_rate = 130e6; }), "sample rate too high");
-        expect(one([](ConfigRequest &r) { r.rx_frequency = 50e6; }), "frequency too low");
-        expect(one([](ConfigRequest &r) { r.tx_frequency = 6.1e9; }), "frequency too high");
+        expect(one([](ConfigRequest &r) { r.rx_frequency = 46.9e6; }), "frequency too low");
+        expect(one([](ConfigRequest &r) { r.tx_frequency = 6.21e9; }), "frequency too high");
+        {
+            Warnings w;
+            ConfigRequest rlo;
+            rlo.rx_frequency = 47e6;
+            rlo.tx_frequency = 6.2e9;
+            const och_config clo = apply(base, rlo, w);
+            expect(clo.rx_frequency == 47000000ULL && clo.tx_frequency == 6200000000ULL,
+                   "47 MHz and 6200 MHz accepted");
+        }
         expect(one([](ConfigRequest &r) { r.rx_bandwidth = 100e3; }), "bandwidth too low");
         expect(one([](ConfigRequest &r) { r.rx_gain = std::vector<double>{-4}; }), "RX gain too low");
         expect(one([](ConfigRequest &r) { r.tx_gain = std::vector<double>{90}; }), "TX gain too high");
