@@ -175,15 +175,15 @@ void Device::hop_prepare(const och_hop_plan &plan, och_hop_channel *rx_dict_out,
     for (size_t i = 0; i < plan.rx_channel_count; ++i) {
         const auto &ch = plan.rx_channels[i];
         require(ch.struct_size == sizeof(ch), OCH_INVALID, "och_hop_channel struct_size mismatch");
-        require(ch.frequency_hz >= 70000000ULL && ch.frequency_hz <= 6000000000ULL, OCH_INVALID,
-                "hop RX frequency must be 70 MHz..6 GHz");
+        require(ch.frequency_hz >= 47000000ULL && ch.frequency_hz <= 6200000000ULL, OCH_INVALID,
+                "hop RX frequency must be 47 MHz..6.2 GHz");
         (void) validate_rx_gain(ch.gain_or_atten_db);
     }
     for (size_t i = 0; i < plan.tx_channel_count; ++i) {
         const auto &ch = plan.tx_channels[i];
         require(ch.struct_size == sizeof(ch), OCH_INVALID, "och_hop_channel struct_size mismatch");
-        require(ch.frequency_hz >= 70000000ULL && ch.frequency_hz <= 6000000000ULL, OCH_INVALID,
-                "hop TX frequency must be 70 MHz..6 GHz");
+        require(ch.frequency_hz >= 47000000ULL && ch.frequency_hz <= 6200000000ULL, OCH_INVALID,
+                "hop TX frequency must be 47 MHz..6.2 GHz");
         (void) validate_tx_atten_mdb(ch.gain_or_atten_db);
     }
     for (size_t i = 0; i < plan.step_count; ++i) {

@@ -1,5 +1,5 @@
 classdef Device < handle
-    %DEVICE An open OmniCoreSDR (AD9361, 2RX + 2TX, 70 MHz - 6 GHz).
+    %DEVICE An open OmniCoreSDR (AD9361, 2RX + 2TX, 47 MHz - 6.2 GHz).
     %   DEV = omnicore.Device() opens the only connected device.
     %   DEV = omnicore.Device(SERIAL) opens the device with that serial number.
     %   DEV = omnicore.Device(..., Name, Value) also sets any configuration property, for
@@ -15,7 +15,7 @@ classdef Device < handle
     %     SampleRate   Hz, 2.5e6 to 61.44e6 (up to 122.88e6 in single-channel 1R1T overclock mode,
     %                  with FIR bypassed and wideband BBF), shared by RX, TX and both channels. The
     %                  device rounds to its clock chain; read the property back for the applied value.
-    %     RxFrequency  Hz, 70e6 to 6e9, one LO for both RX channels.  TxFrequency likewise for TX.
+    %     RxFrequency  Hz, 47e6 to 6.2e9, one LO for both RX channels.  TxFrequency likewise for TX.
     %     RxBandwidth  Hz, 200e3 to 56e6.  TxBandwidth likewise.
     %     RxGain       dB, 1x2 (one per channel; a scalar sets both), -3 up to 73 / 71 / 62 dB for
     %                  an RX LO up to 1.3 GHz / up to 4 GHz / above. Higher values are lowered to
@@ -481,10 +481,10 @@ classdef Device < handle
         function dict = hopPrepare(obj, varargin)
             %HOPPREPARE Upload and calibrate a hardware Fastlock frequency-hopping table.
             %   DICT = hopPrepare(DEV, PLAN) or DICT = hopPrepare(DEV, Name, Value, ...) accepts:
-            %     'RxFrequencies'  vector of RX RF frequencies in Hz (70e6..6e9)
+            %     'RxFrequencies'  vector of RX RF frequencies in Hz (47e6..6.2e9)
             %     'RxGains'        scalar or vector of RX manual gains in dB (-3..76 integer)
             %     'RxRaw'          optional N x 32 uint8 pre-calibrated Fastlock cache
-            %     'TxFrequencies'  vector of TX RF frequencies in Hz (70e6..6e9)
+            %     'TxFrequencies'  vector of TX RF frequencies in Hz (47e6..6.2e9)
             %     'TxAttenuations' scalar or vector of TX attenuations in dB (0..89.75, 0.25 step)
             %     'TxGains'        alternative to TxAttenuations (89.75 - attenuation)
             %     'TxRaw'          optional M x 32 uint8 pre-calibrated Fastlock cache

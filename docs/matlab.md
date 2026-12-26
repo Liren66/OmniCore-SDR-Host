@@ -22,7 +22,7 @@ The releases page provides **`OmniCoreSDR-<version>.mltbx`** (a single universal
 - Double-click **`OmniCoreSDR-<version>.mltbx`** from MATLAB's Current Folder browser (or install from the MATLAB Command Window):
 
 ```matlab
-matlab.addons.toolbox.installToolbox('OmniCoreSDR-1.1.1.mltbx');
+matlab.addons.toolbox.installToolbox('OmniCoreSDR-1.1.2.mltbx');
 omnicore.version()                         % Library and Header versions match
 omnicore.findDevices()                     % list connected devices
 ```
@@ -175,7 +175,7 @@ On open, the OmniCore Host default configuration (30.72 MSPS, 1 GHz, RX `[1 2]`,
 | Property | Range |
 |---|---|
 | `SampleRate` | 2.5e6 – 61.44e6 Hz (up to 122.88e6 Hz in 1R1T overclock), shared by RX/TX. Rates > 61.44e6 Hz require single-channel `1R1T` mode (`overclock_122m=1`, FIR bypassed, wideband BBF, hopping disabled). Rates the clock chain cannot produce are set to the nearest whole-Hz value; read the property back for the actual value |
-| `RxFrequency`, `TxFrequency` | 70e6 – 6e9 Hz |
+| `RxFrequency`, `TxFrequency` | 47e6 – 6.2e9 Hz (internal LO, firmware `v2026.12.26+`) |
 | `RxBandwidth`, `TxBandwidth` | 200e3 – 56e6 Hz |
 | `RxGain` | dB, 1×2 (a scalar sets both channels). Lower limit −3; the upper limit depends on the RX LO band: 73 at ≤ 1.3 GHz, 71 at ≤ 4 GHz, 62 above. Values above it are clamped with an `omnicore:GainLimited` warning; the same applies when a frequency change puts the existing gain over the limit |
 | `RxGainMode` | `'manual'`, `'fast'`, `'slow'`, `'hybrid'`; `RxGain` only takes effect in manual |

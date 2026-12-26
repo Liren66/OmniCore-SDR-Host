@@ -159,7 +159,7 @@ namespace {
         if (!(o.usable > 0.05 && o.usable <= 1)) throw std::invalid_argument("--usable must be in (0.05, 1]");
         if (o.average < 1) throw std::invalid_argument("--average must be >= 1");
         if (!(o.stop > o.start)) throw std::invalid_argument("--stop must be above --start");
-        if (o.stop <= 70e6 || o.start >= 6e9) throw std::invalid_argument("--start..--stop must overlap 70 MHz..6 GHz");
+        if (o.stop <= 47e6 || o.start >= 6.2e9) throw std::invalid_argument("--start..--stop must overlap 47 MHz..6.2 GHz");
         if (o.bandwidth == 0) o.bandwidth = std::min(56e6, 0.9 * o.rate);
         if (!o.bracket || o.stream) o.trace_sweeps = 0;
         return o;
@@ -300,11 +300,11 @@ int main(int argc, char **argv) {
         // Whole steps rarely end exactly at --stop: slide the grid back inside the LO range if needed.
         double origin = o.start;
         const double span = step_hz * (steps - 1);
-        if (origin + step_hz * 0.5 + span > 6e9) origin = 6e9 - span - step_hz * 0.5;
-        if (origin + step_hz * 0.5 < 70e6) origin = 70e6 - step_hz * 0.5;
+        if (origin + step_hz * 0.5 + span > 6.2e9) origin = 6.2e9 - span - step_hz * 0.5;
+        if (origin + step_hz * 0.5 < 47e6) origin = 47e6 - step_hz * 0.5;
         for (unsigned k = 0; k < steps; ++k) centers[k] = uint64_t(std::llround(origin + step_hz * (k + 0.5)));
-        if (centers.front() < 70000000ULL || centers.back() > 6000000000ULL)
-            throw std::invalid_argument("LO would leave 70 MHz..6 GHz: first " + std::to_string(centers.front()) +
+        if (centers.front() < 47000000ULL || centers.back() > 6200000000ULL)
+            throw std::invalid_argument("LO would leave 47 MHz..6.2 GHz: first " + std::to_string(centers.front()) +
                                         " Hz, last " + std::to_string(centers.back()) +
                                         " Hz; move --start/--stop inward");
         const double first_bin_hz = double(centers.front()) - kept / 2.0 * bin_hz;

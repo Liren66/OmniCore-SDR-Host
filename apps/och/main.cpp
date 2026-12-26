@@ -176,9 +176,9 @@ namespace {
         }
         if (opt.has("sample-rate")) c.sample_rate = u32(opt.get("sample-rate"));
         if (!c.sample_rate) throw std::invalid_argument("sample rate must be positive");
-        if (opt.has("lo-frequency")) c.rx_frequency = c.tx_frequency = integer(opt.get("lo-frequency"), 6000000000ull);
-        if (opt.has("rx-lo-frequency")) c.rx_frequency = integer(opt.get("rx-lo-frequency"), 6000000000ull);
-        if (opt.has("tx-lo-frequency")) c.tx_frequency = integer(opt.get("tx-lo-frequency"), 6000000000ull);
+        if (opt.has("lo-frequency")) c.rx_frequency = c.tx_frequency = integer(opt.get("lo-frequency"), 6200000000ull);
+        if (opt.has("rx-lo-frequency")) c.rx_frequency = integer(opt.get("rx-lo-frequency"), 6200000000ull);
+        if (opt.has("tx-lo-frequency")) c.tx_frequency = integer(opt.get("tx-lo-frequency"), 6200000000ull);
         if (opt.has("bandwidth")) c.rx_bandwidth = c.tx_bandwidth = u32(opt.get("bandwidth"));
         if (opt.has("rx-bw")) c.rx_bandwidth = u32(opt.get("rx-bw"));
         if (opt.has("tx-bw")) c.tx_bandwidth = u32(opt.get("tx-bw"));

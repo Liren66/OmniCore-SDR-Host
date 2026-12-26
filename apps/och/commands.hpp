@@ -91,7 +91,7 @@ namespace och_cli::commands {
                        "Internal PLL (default) or external LO input; external input is twice nominal RF frequency, up to 4 GHz RF",
                        lo_source);
                 scalar(direction + ".lo-frequency", direction + "_lo_freq", "RF local oscillator frequency",
-                       numeric("frequency", "Hz", 70000000, 6000000000.0, 1, 1e-6, 6), "MHz");
+                       numeric("frequency", "Hz", 47000000, 6200000000.0, 1, 1e-6, 6), "MHz");
                 scalar(direction + ".sample-rate", direction + "_samp_freq",
                        "Shared RX/TX sample clock; changing either direction changes both; >61.44..122.88 MSPS requires 1R1T overclock",
                        numeric("sample-rate", "Hz", 1, 122880000));

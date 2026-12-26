@@ -28,7 +28,7 @@ OmniCore Host (OCH) is the host-side software for **OmniCoreSDR** (AD9361 + Zynq
 - **Exact data boundaries** — every 16 KiB block carries a header and a 64-bit sample time, so dropped samples are counted exactly and gaps are marked with epochs.
 - **Hardware time** — PPS alignment, timed RX, timed TX bursts, and events stamped with sample time. [Timestamps](docs/timestamps.md)
 - **Multi-board sync** — daisy-chained or common 10 MHz + PPS, with lock checks and AD9361 multi-chip sync. [Multi-Board Sync](docs/multi-board-sync.md)
-- **Hardware frequency hopping** — 10,000 hops/s over 70 MHz–6 GHz from an FPGA table (AD9361 fastlock), RX and TX switching on sample-exact boundaries; a full 70 MHz–6 GHz sweep takes 16 ms. [Hardware Hopping](docs/hopping.md)
+- **Hardware frequency hopping** — 10,000 hops/s over 47 MHz–6.2 GHz (with firmware `v2026.12.26+`) from an FPGA table (AD9361 fastlock), RX and TX switching on sample-exact boundaries; a full 70 MHz–6 GHz sweep takes 16 ms. [Hardware Hopping](docs/hopping.md)
 - **Runtime reconfiguration** — change frequency, gain, sample rate, or FIR without destroying streams; a same-band retune takes about 4 ms. [API](docs/api.md#changing-parameters-at-runtime)
 - **Clocking** — external 10 MHz reference, independent external RX/TX LO, PPS-disciplined 40 MHz oscillator. [Reference and LO](docs/reference-lo.md) · [PPS](docs/pps.md)
 - **Works with your tools** — `och` CLI, C ABI + C++ wrapper, SoapySDR (GNU Radio, SDR++, SDRangel, Python), MATLAB and Simulink.
@@ -44,7 +44,7 @@ Download a package from [Releases](https://github.com/Liren66/OmniCore-SDR-Host/
 <details>
 <summary><b>Windows 10/11 x64</b></summary>
 
-Run `OmniCoreHost-1.1.1-win64-setup.exe`. It installs to `C:\Program Files\OmniCore Host` and adds itself to PATH, with `och.exe`, the runtime libraries, headers, MinGW/MSVC import libraries, the CMake package config, examples, documentation, and a driver helper:
+Run `OmniCoreHost-1.1.2-win64-setup.exe`. It installs to `C:\Program Files\OmniCore Host` and adds itself to PATH, with `och.exe`, the runtime libraries, headers, MinGW/MSVC import libraries, the CMake package config, examples, documentation, and a driver helper:
 
 ```powershell
 och-driver check      # check only, does not modify the system
@@ -59,10 +59,10 @@ See [Windows Installation](packaging/windows/INSTALL_WINDOWS.txt) for driver det
 <summary><b>Linux x86_64</b></summary>
 
 ```bash
-tar -xzf OmniCoreHost-1.1.1-linux-x86_64.tar.gz
-sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-linux /opt/omnicore/1.1.1
-sudo ln -sfn /opt/omnicore/1.1.1/bin/och /usr/local/bin/och
-sudo install -m 0644 /opt/omnicore/1.1.1/share/omnicore/60-omnicore.rules /etc/udev/rules.d/
+tar -xzf OmniCoreHost-1.1.2-linux-x86_64.tar.gz
+sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-linux /opt/omnicore/1.1.2
+sudo ln -sfn /opt/omnicore/1.1.2/bin/och /usr/local/bin/och
+sudo install -m 0644 /opt/omnicore/1.1.2/share/omnicore/60-omnicore.rules /etc/udev/rules.d/
 sudo udevadm control --reload-rules
 ```
 
@@ -76,10 +76,10 @@ Needs the system `libusb-1.0-0`. See [Installing on Linux and macOS](docs/instal
 No driver or Homebrew needed (libusb is statically linked):
 
 ```bash
-tar -xzf OmniCoreHost-1.1.1-macos-universal.tar.gz
+tar -xzf OmniCoreHost-1.1.2-macos-universal.tar.gz
 xattr -dr com.apple.quarantine OmniCoreHost-macos   # Gatekeeper quarantines browser downloads
-sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-macos /opt/omnicore/1.1.1
-sudo ln -sfn /opt/omnicore/1.1.1/bin/och /usr/local/bin/och
+sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-macos /opt/omnicore/1.1.2
+sudo ln -sfn /opt/omnicore/1.1.2/bin/och /usr/local/bin/och
 ```
 
 </details>

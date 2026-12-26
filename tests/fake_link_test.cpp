@@ -522,6 +522,19 @@ namespace {
             bad.sample_rate = 122880000;
             CHECK(code_of([&] { d.configure(bad); }) == OCH_INVALID);
 
+            // Extended internal LO range: 47 MHz .. 6.2 GHz
+            auto lo_low_bad = default_config();
+            lo_low_bad.rx_frequency = 46900000ULL;
+            CHECK(code_of([&] { d.configure(lo_low_bad); }) == OCH_INVALID);
+            auto lo_high_bad = default_config();
+            lo_high_bad.tx_frequency = 6200100000ULL;
+            CHECK(code_of([&] { d.configure(lo_high_bad); }) == OCH_INVALID);
+            auto lo_ok = default_config();
+            lo_ok.rx_frequency = 47000000ULL;
+            lo_ok.tx_frequency = 6200000000ULL;
+            d.configure(lo_ok);
+            CHECK(d.configured && d.config.rx_frequency == 47000000ULL && d.config.tx_frequency == 6200000000ULL);
+
             // All 8 channel combinations in 8-bit mode at 61.44M
             const std::pair<uint32_t, uint32_t> modes[] = {{1, 0}, {0, 1}, {3, 0}, {0, 3},
                                                            {1, 1}, {3, 1}, {1, 3}, {3, 3}};

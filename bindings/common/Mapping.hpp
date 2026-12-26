@@ -17,7 +17,7 @@ namespace omnicore_bindings {
     constexpr double max_standard_sample_rate = 61.44e6;
     constexpr double max_sample_rate = 122.88e6;
 
-    constexpr double min_frequency = 70e6, max_frequency = 6e9;
+    constexpr double min_frequency = 47e6, max_frequency = 6.2e9;
     constexpr double min_bandwidth = 200e3, max_bandwidth = 56e6;
 
     // RX: integer dB. The core accepts -3..76, but the AD9361 gain table caps it by RX LO band;

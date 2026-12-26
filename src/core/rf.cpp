@@ -168,7 +168,7 @@ namespace {
             const auto text = d.command(name + "?");
             const auto source = u32(field(text, name));
             const auto hz = integer(field(text, "frequency_hz"));
-            require(source <= 1 && hz >= 70000000 && hz <= (source ? 4000000000LL : 6000000000LL), OCH_PROTOCOL,
+            require(source <= 1 && hz >= (source ? 70000000 : 47000000) && hz <= (source ? 4000000000LL : 6200000000LL), OCH_PROTOCOL,
                     "SDK LO source or nominal frequency is out of range");
             require(u32(field(text, "verified")) == 1, OCH_PROTOCOL, "SDK LO source readback is not verified");
             (dir ? c.tx_source : c.rx_source) = source;

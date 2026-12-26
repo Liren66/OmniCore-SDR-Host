@@ -45,7 +45,7 @@ Homebrew 升级 SoapySDR 的次版本后（例如 0.8 → 0.9），需要重新�
 **只编插件**（已经安装了 OCH，例如 Linux 包或 Windows 安装包）：
 
 ```bash
-cmake -S bindings/soapy -B build-soapy -DCMAKE_PREFIX_PATH=/opt/omnicore/1.1.1
+cmake -S bindings/soapy -B build-soapy -DCMAKE_PREFIX_PATH=/opt/omnicore/1.1.2
 cmake --build build-soapy -j
 ```
 
@@ -78,7 +78,7 @@ OCH 对设备有跨进程独占锁：插件打开设备期间，`och` 命令行�
 | Soapy 接口 | 范围 | 共享关系 |
 |---|---|---|
 | 采样率 | 2.5 – 61.44 MSPS（`1R1T` 超频最高 122.88 MSPS） | RX、TX 和两个通道共用一个；超过 61.44 MSPS 要求单通道 `1R1T`（`overclock_122m=1`）；无法精确实现的速率改用最近的整 Hz 速率并在日志中提示 |
-| 频率（元件 `RF`） | 70 MHz – 6 GHz | 同一方向两个通道共用一个 LO |
+| 频率（元件 `RF`） | 47 MHz – 6.2 GHz（内部 LO，需固件 `v2026.12.26+`） | 同一方向两个通道共用一个 LO |
 | 带宽 | 200 kHz – 56 MHz | 同一方向两个通道共用 |
 | RX 增益（元件 `PGA`） | −3 dB 到 73 dB（RX 本振 ≤ 1.3 GHz）/ 71 dB（1.3–4 GHz）/ 62 dB（> 4 GHz），步进 1 | 每通道独立；`getGainRange` 按当前 RX 频率返回上限，设得更高会被压到上限，改频率时已设的增益超过新频段上限也会自动降下来（日志里有提示） |
 | TX 增益（元件 `PGA`） | 0 … 89.75 dB，步进 0.25 | 每通道独立；增益 = 89.75 − 衰减（与 PlutoSDR 的约定一致），**0 为最小功率** |

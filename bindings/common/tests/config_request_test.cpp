@@ -118,6 +118,21 @@ int main() {
         expect(c.rx_gain[0] == 62 && w.size() == 2 && w[0].rfind("RX gain 73 dB lowered to 62 dB", 0) == 0,
                "gain warnings");
     }
+    { // Extended internal LO range: 47 MHz .. 6.2 GHz.
+        ConfigRequest lo_ok;
+        lo_ok.rx_frequency = 47e6;
+        lo_ok.tx_frequency = 6.2e9;
+        std::vector<std::string> w;
+        const och_config c = apply(defaults(), lo_ok, names, w);
+        expect(c.rx_frequency == 47000000ULL && c.tx_frequency == 6200000000ULL,
+               "47 MHz and 6200 MHz accepted");
+        ConfigRequest lo_low;
+        lo_low.rx_frequency = 46.9e6;
+        expect(error(lo_low).rfind("rx_frequency must be", 0) == 0, "46.9 MHz rejected");
+        ConfigRequest lo_high;
+        lo_high.tx_frequency = 6200.1e6;
+        expect(error(lo_high).rfind("tx_frequency must be", 0) == 0, "6200.1 MHz rejected");
+    }
     if (failures) {
         std::printf("%d failure(s)\n", failures);
         return EXIT_FAILURE;

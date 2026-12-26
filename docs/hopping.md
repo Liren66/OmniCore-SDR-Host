@@ -2,7 +2,7 @@
 
 Requires firmware with the capability `hop=1`: Zynq `SDK_CMD_1.3_20261202_HOP` with the FPGA hop engine `OC_HOP_ENGINE_AXI` v1.1 (and `CH32H417_IP` 1.3 as before). Without it, the hop functions return `OCH_UNSUPPORTED` and everything else works as usual.
 
-The FPGA hop engine steps the AD9361 RX and TX LOs on exact sample ticks of the [hardware time base](timestamps.md). The host only loads a table and arms it; after that no host or processor command is involved in a hop. The default is 10,000 hops/s (100 µs per hop, 20 µs guard), configurable from **50 µs to 100 ms** (up to 20,000 hops/s) in single-direction RX or TX mode and **100 µs to 100 ms** (up to 10,000 hops/s) in dual-direction FDD mode, and modifiable live on hop boundaries without stopping streaming. Coverage is 70 MHz–6 GHz, with up to 1024 RX + 1024 TX frequencies and an 8192-step sequence across any channel mask and sample rate.
+The FPGA hop engine steps the AD9361 RX and TX LOs on exact sample ticks of the [hardware time base](timestamps.md). The host only loads a table and arms it; after that no host or processor command is involved in a hop. The default is 10,000 hops/s (100 µs per hop, 20 µs guard), configurable from **50 µs to 100 ms** (up to 20,000 hops/s) in single-direction RX or TX mode and **100 µs to 100 ms** (up to 10,000 hops/s) in dual-direction FDD mode, and modifiable live on hop boundaries without stopping streaming. Coverage is 47 MHz–6.2 GHz (with firmware `v2026.12.26+`; previously 70 MHz–6 GHz), with up to 1024 RX + 1024 TX frequencies and an 8192-step sequence across any channel mask and sample rate.
 
 ![Hardware frequency hopping: FPGA hop engine and AD9361 fastlock](images/hopping.svg)
 

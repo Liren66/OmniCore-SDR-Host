@@ -22,7 +22,7 @@
 - 在 MATLAB“当前文件夹”中直接双击 **`OmniCoreSDR-<版本>.mltbx`** 即可安装（也可在命令行执行）：
 
 ```matlab
-matlab.addons.toolbox.installToolbox('OmniCoreSDR-1.1.1.mltbx');
+matlab.addons.toolbox.installToolbox('OmniCoreSDR-1.1.2.mltbx');
 omnicore.version()                      % Library、Header 版本一致
 omnicore.findDevices()                  % 列出已连接的设备
 ```
@@ -175,7 +175,7 @@ dev = omnicore.Device('IQBits', 8);               % 打开时就设好参数
 | 属性 | 范围 |
 |---|---|
 | `SampleRate` | 2.5e6 – 61.44e6 Hz（`1R1T` 超频最高 122.88e6 Hz），RX/TX 共用。超过 61.44e6 Hz 要求单通道 `1R1T` 模式（`overclock_122m=1`、FIR 旁路、宽带 BBF、禁用跳频）。时钟链做不到的速率取最近的整 Hz 值，读回属性可得实际值 |
-| `RxFrequency`、`TxFrequency` | 70e6 – 6e9 Hz |
+| `RxFrequency`、`TxFrequency` | 47e6 – 6.2e9 Hz（内部 LO，需固件 `v2026.12.26+`） |
 | `RxBandwidth`、`TxBandwidth` | 200e3 – 56e6 Hz |
 | `RxGain` | dB，1×2（标量设两个通道）。下限 −3；上限随 RX 本振频段：≤ 1.3 GHz 为 73，≤ 4 GHz 为 71，更高为 62。超过时压到上限并给 `omnicore:GainLimited` 警告；改频率后原增益超限也一样 |
 | `RxGainMode` | `'manual'`、`'fast'`、`'slow'`、`'hybrid'`；`RxGain` 只在 manual 下起作用 |

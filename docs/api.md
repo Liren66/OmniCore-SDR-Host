@@ -225,7 +225,7 @@ Requires the firmware capability `sync=1` (SDK_CMD_1.2, FPGA with OC_SYNC_AXI). 
 
 ## 10k/20k hops/s FDD frequency hopping
 
-Requires the firmware capability `hop=1` (SDK_CMD_1.3, FPGA with `OC_HOP_ENGINE_AXI` v1.1). Supports synchronous ultra-wideband (70 MHz–6 GHz) FDD hopping across up to 1024 RX + 1024 TX pre-calibrated channels and an 8192-step cyclic sequence (100 µs–100 ms for dual-direction FDD, 50 µs–100 ms for single-direction RX/TX, default 100 µs dwell / 20 µs guard), plus atomic live hot-switching:
+Requires the firmware capability `hop=1` (SDK_CMD_1.3, FPGA with `OC_HOP_ENGINE_AXI` v1.1). Supports synchronous ultra-wideband (47 MHz–6.2 GHz with firmware `v2026.12.26+`, previously 70 MHz–6 GHz) FDD hopping across up to 1024 RX + 1024 TX pre-calibrated channels and an 8192-step cyclic sequence (100 µs–100 ms for dual-direction FDD, 50 µs–100 ms for single-direction RX/TX, default 100 µs dwell / 20 µs guard), plus atomic live hot-switching:
 
 | Function | Purpose |
 |---|---|

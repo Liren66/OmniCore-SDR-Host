@@ -16,7 +16,7 @@
 extern "C" {
 #endif
 #define OCH_ABI_VERSION 1u
-#define OCH_VERSION "1.1.1"
+#define OCH_VERSION "1.1.2"
 #define OCH_PPS_LOCK_TOLERANCE_PPM 1
 typedef struct och_device och_device;
 typedef struct och_stream och_stream;
@@ -595,7 +595,7 @@ OCH_API size_t och_sample_size(och_format format); /* per complex channel sample
  * SDK_CMD_1.3 with FPGA OC_HOP_ENGINE_AXI; capability "hop").
  *
  * RX and TX share sample-exact hop boundaries from the FPGA time base while
- * jumping to independent arbitrary frequencies (70 MHz..6 GHz) across up to
+ * jumping to independent arbitrary frequencies (47 MHz..6.2 GHz) across up to
  * 1024 RX + 1024 TX pre-calibrated Fastlock profiles and an 8192-step table.
  * ------------------------------------------------------------------------- */
 enum {

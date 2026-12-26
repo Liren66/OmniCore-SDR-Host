@@ -28,7 +28,7 @@ OmniCore Host（OCH）是 **OmniCoreSDR**（AD9361 + Zynq + CH32H417 USB 桥）�
 - **精确的数据边界**：每个 16 KiB 块带块头和 64 位样点时间，丢样数精确可知，间断以 epoch 标记。
 - **硬件时间**：PPS 对时、定时 RX、定时 TX 突发、带样点时间的事件。[硬件时间戳](docs/zh-CN/timestamps.md)
 - **多板同步**：菊花链或公共 10 MHz + PPS，含锁定检查与 AD9361 多片同步。[多板同步](docs/zh-CN/multi-board-sync.md)
-- **硬件跳频**：FPGA 查表 + AD9361 fastlock，70 MHz–6 GHz 每秒 10,000 跳，RX 与 TX 按样点边界同步切换；70 MHz–6 GHz 全频段扫一遍 16 ms。[硬件跳频](docs/zh-CN/hopping.md)
+- **硬件跳频**：FPGA 查表 + AD9361 fastlock，47 MHz–6.2 GHz（需固件 `v2026.12.26+`）每秒 10,000 跳，RX 与 TX 按样点边界同步切换；70 MHz–6 GHz 全频段扫一遍 16 ms。[硬件跳频](docs/zh-CN/hopping.md)
 - **运行中改参**：改频率、增益、采样率或 FIR 不必销毁流，同频段切频约 4 ms。[API](docs/zh-CN/api.md#运行中修改参数)
 - **时钟**：外部 10 MHz 参考、RX/TX 独立外部 LO、PPS 驯服 40 MHz 晶振。[参考与外部 LO](docs/zh-CN/reference-lo.md) · [PPS](docs/zh-CN/pps.md)
 - **接入常用工具**：`och` 命令行、C ABI + C++ 包装、SoapySDR（GNU Radio、SDR++、SDRangel、Python）、MATLAB 与 Simulink。
@@ -44,7 +44,7 @@ OmniCore Host（OCH）是 **OmniCoreSDR**（AD9361 + Zynq + CH32H417 USB 桥）�
 <details>
 <summary><b>Windows 10/11 x64</b></summary>
 
-运行 `OmniCoreHost-1.1.1-win64-setup.exe`，默认安装到 `C:\Program Files\OmniCore Host` 并加入 PATH。安装包含 `och.exe`、运行库、头文件、MinGW/MSVC 导入库、CMake 包配置、示例与文档，以及驱动助手：
+运行 `OmniCoreHost-1.1.2-win64-setup.exe`，默认安装到 `C:\Program Files\OmniCore Host` 并加入 PATH。安装包含 `och.exe`、运行库、头文件、MinGW/MSVC 导入库、CMake 包配置、示例与文档，以及驱动助手：
 
 ```powershell
 och-driver check      # 只检查，不修改系统
@@ -59,10 +59,10 @@ och-driver install    # 为 VID 1A86 / PID 5537 安装 libusbK（需 UAC）
 <summary><b>Linux x86_64</b></summary>
 
 ```bash
-tar -xzf OmniCoreHost-1.1.1-linux-x86_64.tar.gz
-sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-linux /opt/omnicore/1.1.1
-sudo ln -sfn /opt/omnicore/1.1.1/bin/och /usr/local/bin/och
-sudo install -m 0644 /opt/omnicore/1.1.1/share/omnicore/60-omnicore.rules /etc/udev/rules.d/
+tar -xzf OmniCoreHost-1.1.2-linux-x86_64.tar.gz
+sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-linux /opt/omnicore/1.1.2
+sudo ln -sfn /opt/omnicore/1.1.2/bin/och /usr/local/bin/och
+sudo install -m 0644 /opt/omnicore/1.1.2/share/omnicore/60-omnicore.rules /etc/udev/rules.d/
 sudo udevadm control --reload-rules
 ```
 
@@ -76,10 +76,10 @@ sudo udevadm control --reload-rules
 不需要驱动，也不需要 Homebrew（libusb 已静态链接）：
 
 ```bash
-tar -xzf OmniCoreHost-1.1.1-macos-universal.tar.gz
+tar -xzf OmniCoreHost-1.1.2-macos-universal.tar.gz
 xattr -dr com.apple.quarantine OmniCoreHost-macos   # 浏览器下载的归档会被 Gatekeeper 隔离
-sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-macos /opt/omnicore/1.1.1
-sudo ln -sfn /opt/omnicore/1.1.1/bin/och /usr/local/bin/och
+sudo mkdir -p /opt/omnicore && sudo mv OmniCoreHost-macos /opt/omnicore/1.1.2
+sudo ln -sfn /opt/omnicore/1.1.2/bin/och /usr/local/bin/och
 ```
 
 </details>

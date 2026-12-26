@@ -34,9 +34,9 @@ namespace {
                 OCH_INVALID, "invalid rate/channel masks");
         require(c.sample_rate <= 61440000 || (c.rx_mask != 3 && c.tx_mask != 3), OCH_INVALID,
                 "sample rates above 61.44 MSPS require single-channel 1R1T mode");
-        require(c.rx_frequency >= 70000000 && c.rx_frequency <= 6000000000ULL && c.tx_frequency >= 70000000 &&
-                        c.tx_frequency <= 6000000000ULL,
-                OCH_INVALID, "RF frequency must be 70 MHz..6 GHz");
+        require(c.rx_frequency >= 47000000 && c.rx_frequency <= 6200000000ULL && c.tx_frequency >= 47000000 &&
+                        c.tx_frequency <= 6200000000ULL,
+                OCH_INVALID, "RF frequency must be 47 MHz..6.2 GHz");
         require(c.rx_agc <= 3, OCH_INVALID, "invalid RX gain mode");
         require(c.rx_bandwidth >= 200000 && c.rx_bandwidth <= 56000000 && c.tx_bandwidth >= 200000 &&
                         c.tx_bandwidth <= 56000000,

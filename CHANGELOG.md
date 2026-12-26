@@ -2,6 +2,16 @@
 
 Features added in each release. For matching firmware versions see [Firmware Compatibility](docs/firmware-compatibility.md); for measured data see [Benchmarks](docs/benchmarks.md). The C ABI has been 1 throughout: new fields are always appended to the end of a struct or take over a previously reserved slot, and stay compatible with older callers through `struct_size`. New functions need a library that includes those exports.
 
+## 1.1.2 (2026-12-26)
+
+- **Extended AD9361 internal LO range (`47 MHz – 6.2 GHz`)**:
+  - Updated internal LO bounds across core configuration (`src/core/configuration.cpp`), readback validation (`src/core/rf.cpp`), hardware hopping (`src/core/hop.cpp`), CLI (`apps/och/commands.hpp`, `apps/och/main.cpp`), shared bindings mapping (`bindings/common/Mapping.hpp`, covering SoapySDR and MATLAB), and sweep examples (`examples/sweep/sweep.cpp`, `hop_sweep.cpp`).
+  - External LO (`EXT_LO`) remains strictly guarded to `70 MHz – 4 GHz` per UG-570.
+  - Pair with firmware **[v2026.12.26](https://github.com/Liren66/OmniCore-SDR-Firmware/releases/tag/v2026.12.26)** (includes RFPLL divider/LUT/gain-table/timeout-rollback fixes).
+- **Verification**:
+  - Added offline LO boundary unit tests in `bindings/common/tests/config_request_test.cpp` and `tests/fake_link_test.cpp` (`47 MHz` / `6200 MHz` accepted; `46.9 MHz` / `6200.1 MHz` rejected).
+  - Live hardware verified on `OMNICORE1972907D`: `47 MHz` and `6200 MHz` clean lock (`0x247=0x02`, `0x287=0x02`), `46 MHz` / `6250 MHz` and `EXT_LO@47M` cleanly rejected, `och rx` (`10 MS/s`) and 2 s `och bench` (`122.88 MS/s 1R1T 8-bit`) at `47 MHz` (`244.01/243.89 MB/s`) and `6200 MHz` (`243.89/244.02 MB/s`) with 0 OVF/UDF/ERR, `och selftest` PASS.
+
 ## 1.1.1 (2026-12-25)
 
 - **Preserve wideband analog BBF during 122.88 MSPS `1R1T` overclock**:

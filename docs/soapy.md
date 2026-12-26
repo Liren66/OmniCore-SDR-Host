@@ -45,7 +45,7 @@ After Homebrew upgrades SoapySDR's minor version (e.g. 0.8 → 0.9), the plugin 
 **Plugin only** (OCH already installed, e.g. from the Linux package or Windows installer):
 
 ```bash
-cmake -S bindings/soapy -B build-soapy -DCMAKE_PREFIX_PATH=/opt/omnicore/1.1.1
+cmake -S bindings/soapy -B build-soapy -DCMAKE_PREFIX_PATH=/opt/omnicore/1.1.2
 cmake --build build-soapy -j
 ```
 
@@ -78,7 +78,7 @@ OCH holds a cross-process exclusive lock on the device: while the plugin has the
 | Soapy interface | Range | Sharing |
 |---|---|---|
 | Sample rate | 2.5 – 61.44 MSPS (up to 122.88 MSPS in 1R1T overclock) | One rate shared by RX, TX, and both channels; rates > 61.44 MSPS require single-channel `1R1T` (`overclock_122m=1`); rates that cannot be hit exactly are replaced by the nearest whole-Hz rate with a notice in the log |
-| Frequency (element `RF`) | 70 MHz – 6 GHz | Both channels of a direction share one LO |
+| Frequency (element `RF`) | 47 MHz – 6.2 GHz (internal LO, firmware `v2026.12.26+`) | Both channels of a direction share one LO |
 | Bandwidth | 200 kHz – 56 MHz | Shared by both channels of a direction |
 | RX gain (element `PGA`) | −3 dB to 73 dB (RX LO ≤ 1.3 GHz) / 71 dB (1.3–4 GHz) / 62 dB (> 4 GHz), step 1 | Independent per channel; `getGainRange` returns the upper limit for the current RX frequency, higher settings are clamped to it, and when the frequency changes, a gain above the new band's limit is lowered automatically (with a notice in the log) |
 | TX gain (element `PGA`) | 0 … 89.75 dB, step 0.25 | Independent per channel; gain = 89.75 − attenuation (the same convention as PlutoSDR), **0 is minimum power** |

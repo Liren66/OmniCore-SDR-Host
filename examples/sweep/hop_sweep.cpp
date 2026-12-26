@@ -142,7 +142,7 @@ namespace {
             throw std::invalid_argument("--fft must be 0 (auto) or a power of two in 64..8192");
         if (!(o.usable > 0.05 && o.usable <= 1)) throw std::invalid_argument("--usable must be in (0.05, 1]");
         if (!(o.stop > o.start)) throw std::invalid_argument("--stop must be above --start");
-        if (o.stop <= 70e6 || o.start >= 6e9) throw std::invalid_argument("--start..--stop must overlap 70 MHz..6 GHz");
+        if (o.stop <= 47e6 || o.start >= 6.2e9) throw std::invalid_argument("--start..--stop must overlap 47 MHz..6.2 GHz");
         if (o.gain != std::floor(o.gain)) throw std::invalid_argument("--gain must be whole dB");
         if (o.dwell_us < OCH_HOP_MIN_DWELL_US || o.dwell_us > OCH_HOP_MAX_DWELL_US)
             throw std::invalid_argument("--dwell-us must be in 50..100000");
@@ -293,12 +293,12 @@ int main(int argc, char **argv) {
         if (steps > 1024) throw std::invalid_argument("more than 1024 steps; raise --usable or --rate, or narrow the range");
         double origin = o.start;
         const double span = step_hz * (steps - 1);
-        if (origin + step_hz * 0.5 + span > 6e9) origin = 6e9 - span - step_hz * 0.5;
-        if (origin + step_hz * 0.5 < 70e6) origin = 70e6 - step_hz * 0.5;
+        if (origin + step_hz * 0.5 + span > 6.2e9) origin = 6.2e9 - span - step_hz * 0.5;
+        if (origin + step_hz * 0.5 < 47e6) origin = 47e6 - step_hz * 0.5;
         std::vector<uint64_t> centers(steps);
         for (unsigned k = 0; k < steps; ++k) centers[k] = uint64_t(std::llround(origin + step_hz * (k + 0.5)));
-        if (centers.front() < 70000000ULL || centers.back() > 6000000000ULL)
-            throw std::invalid_argument("LO would leave 70 MHz..6 GHz; move --start/--stop inward");
+        if (centers.front() < 47000000ULL || centers.back() > 6200000000ULL)
+            throw std::invalid_argument("LO would leave 47 MHz..6.2 GHz; move --start/--stop inward");
         const double first_bin_hz = double(centers.front()) - kept / 2.0 * bin_hz;
         const size_t row_bins = size_t(steps) * kept;
 
