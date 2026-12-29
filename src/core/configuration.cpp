@@ -1,4 +1,5 @@
 #include "internal.hpp"
+#include "auto_fir.hpp"
 #include <iomanip>
 #include <map>
 #include <sstream>
@@ -201,6 +202,10 @@ void Device::apply_config(const och_config &c) {
             transport_dirty = true;
             reset_transport();
         }
+        const bool has_fir_clock = supports_capability("fir_upload") && supports_capability("clock_config");
+        const bool auto_fir = has_fir_clock && fir_policy == FirPolicy::Auto;
+        const int target_tier = auto_fir ? autofir::select_tier(c.sample_rate) : -1;
+
         // Lower rate first when exiting overclock (>61.44M) so dual-channel masks are accepted,
         // including when a fresh handle or raw command left the board above 61.44M.
         const bool board_oc = !full ? (before.sample_rate > 61440000)
@@ -208,10 +213,18 @@ void Device::apply_config(const och_config &c) {
                                        (c.rx_mask == 3 || c.tx_mask == 3) && get_clock().rx_hz[5] > 61440000);
         const bool lower_rate_first = board_oc && c.sample_rate <= 61440000;
         uint32_t applied_rate = c.sample_rate;
+        bool fir_disabled_now = false;
         if (lower_rate_first && (full || c.sample_rate != before.sample_rate)) {
-            if (supports_capability("clock_config"))
-                applied_rate = apply_sample_rate(c.sample_rate);
-            else {
+            if (auto_fir && target_tier >= 0) {
+                command("fir_enable=0,0", 15000);
+                fir_disabled_now = true;
+                auto_fir_tier = -1;
+            }
+            if (supports_capability("clock_config")) {
+                const uint32_t exit_rate =
+                        (auto_fir && target_tier >= 0) ? autofir::kTiers[target_tier].anchor_hz : c.sample_rate;
+                applied_rate = apply_sample_rate(exit_rate);
+            } else {
                 command("rx_samp_freq=" + std::to_string(c.sample_rate), 15000);
                 requested_sample_rate = c.sample_rate;
             }
@@ -228,13 +241,55 @@ void Device::apply_config(const och_config &c) {
             require(wire_control, OCH_UNSUPPORTED, "SDK iq_format=1 is required");
             set_iq_bits(*this, 8);
         }
-        if (full && supports_capability("fir_upload")) command("fir_enable=0,0", 15000);
         const bool bw_before_rate = !lower_rate_first && c.sample_rate > 61440000;
+        bool rate_applied_by_autofir = false;
+        if (auto_fir) {
+            if (target_tier < 0) {
+                // Overclock (>61.44 MSPS) requires FIR bypass.
+                command("fir_enable=0,0", 15000);
+                auto_fir_tier = -1;
+            } else if (full || target_tier != auto_fir_tier) {
+                const auto &tier = autofir::kTiers[target_tier];
+                const auto rx_fir = autofir::make_config(target_tier, OCH_RX, 0);
+                const auto tx_fir = autofir::make_config(target_tier, OCH_TX, 0);
+                bool rx_en = false, tx_en = false;
+                const bool rx_match = fir_matches_metadata(OCH_RX, rx_fir, &rx_en);
+                const bool tx_match = fir_matches_metadata(OCH_TX, tx_fir, &tx_en);
+                const auto clk_now = get_clock();
+                uint32_t cur_rate = clk_now.rx_hz[5];
+                const uint32_t ref_hz = clk_now.reference_hz ? clk_now.reference_hz : 40000000U;
+                const bool already_active = !board_oc && rx_match && tx_match && rx_en && tx_en &&
+                                            cur_rate <= 61440000U;
+                if (already_active) {
+                    applied_rate = (cur_rate != c.sample_rate) ? apply_sample_rate(c.sample_rate) : cur_rate;
+                } else {
+                    if (!fir_disabled_now && (rx_en || tx_en) && cur_rate < 2500000U) {
+                        cur_rate = apply_sample_rate(20000000U);
+                    }
+                    if (!fir_disabled_now && (rx_en || tx_en)) command("fir_enable=0,0", 15000);
+                    else if (!fir_disabled_now && full) command("fir_enable=0,0", 15000);
+                    const bool direct_ok = c.sample_rate >= 2500000U &&
+                                           rate_exact_for_factors(c.sample_rate, 1, 1, ref_hz) &&
+                                           rate_exact_for_factors(c.sample_rate, tier.factor, tier.factor, ref_hz);
+                    const uint32_t pre_rate = direct_ok ? c.sample_rate : tier.anchor_hz;
+                    if (cur_rate != pre_rate) applied_rate = apply_sample_rate(pre_rate);
+                    else applied_rate = cur_rate;
+                    if (!rx_match) upload_fir_staged(rx_fir);
+                    if (!tx_match) upload_fir_staged(tx_fir);
+                    command("fir_enable=1,1", 15000);
+                    if (pre_rate != c.sample_rate) applied_rate = apply_sample_rate(c.sample_rate);
+                }
+                auto_fir_tier = target_tier;
+                rate_applied_by_autofir = true;
+            }
+        } else if (supports_capability("fir_upload") && (c.sample_rate > 61440000 || (full && !has_fir_clock))) {
+            command("fir_enable=0,0", 15000);
+        }
         if (bw_before_rate) {
             if (full || c.rx_bandwidth != before.rx_bandwidth) command("rx_rf_bandwidth=" + std::to_string(c.rx_bandwidth));
             if (full || c.tx_bandwidth != before.tx_bandwidth) command("tx_rf_bandwidth=" + std::to_string(c.tx_bandwidth));
         }
-        if (!lower_rate_first && (full || c.sample_rate != before.sample_rate)) {
+        if (!lower_rate_first && !rate_applied_by_autofir && (full || c.sample_rate != before.sample_rate)) {
             if (supports_capability("clock_config"))
                 applied_rate = apply_sample_rate(c.sample_rate);
             else {
@@ -248,7 +303,7 @@ void Device::apply_config(const och_config &c) {
             if (full || c.tx_bandwidth != before.tx_bandwidth) command("tx_rf_bandwidth=" + std::to_string(c.tx_bandwidth));
         }
         tune_gain(c, before, full, gain_table_changed);
-        if (full || c.sample_rate != before.sample_rate) {
+        if (full || c.sample_rate != before.sample_rate || rate_applied_by_autofir) {
             const auto clocks = get_clock();
             require(clocks.rx_hz[5] == applied_rate && clocks.tx_hz[5] == applied_rate, OCH_PROTOCOL,
                     "requested shared sample rate was not applied");
@@ -256,6 +311,7 @@ void Device::apply_config(const och_config &c) {
         if (!reconfiguring_control) command("usb_clear!");
         config = c;
         config.sample_rate = applied_rate;
+        requested_sample_rate = c.sample_rate;
         configured = true;
     } catch (...) {
         transport_dirty = true;

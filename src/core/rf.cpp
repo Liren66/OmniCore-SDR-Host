@@ -592,17 +592,22 @@ och_fir_config Device::get_fir(unsigned direction) {
     require(crc(c.coefficients, c.tap_count) == c.crc32, OCH_PROTOCOL, "FIR readback CRC mismatch");
     return c;
 }
-void Device::set_fir(const och_fir_config &c) {
+bool Device::fir_matches_metadata(unsigned direction, const och_fir_config &want, bool *enabled_out) {
+    if (direction > OCH_TX) return false;
+    const std::string prefix = direction == OCH_RX ? "rx" : "tx";
+    const auto text = command(prefix + "_fir_config?");
+    const uint32_t factor = u32(field(text, "factor"));
+    const uint32_t taps = u32(field(text, "taps"));
+    const int64_t gain = integer(field(text, "gain_dB"));
+    const uint32_t enabled = u32(field(text, "enabled"));
+    const uint32_t verified = u32(field(text, "verified"));
+    const uint32_t actual_crc = u32(field(text, "crc32"));
+    if (enabled_out) *enabled_out = (enabled != 0);
+    return verified == 1 && factor == want.factor && taps == want.tap_count && gain == want.gain_db &&
+           actual_crc == crc(want.coefficients, want.tap_count);
+}
+void Device::upload_fir_staged(const och_fir_config &c) {
     valid(c);
-    if (!reconfiguring_control) require_capability("fir_upload");
-    if ((rx || tx) && !reconfiguring_control) {
-        reconfigure([&] { set_fir(c); });
-        return;
-    }
-    auto before = get_clock();
-    bool was = configured;
-    configured = false;
-    transport_dirty = true;
     const auto id = token();
     std::string sid = std::to_string(id), prefix = c.direction == OCH_RX ? "rx" : "tx";
     try {
@@ -622,8 +627,6 @@ void Device::set_fir(const och_fir_config &c) {
                         actual.tap_count == c.tap_count && actual.enabled == c.enabled &&
                         std::equal(c.coefficients, c.coefficients + c.tap_count, actual.coefficients),
                 OCH_PROTOCOL, "FIR commit readback mismatch");
-        unchanged_rate(before, get_clock());
-        configured = was;
     } catch (...) {
         auto error = std::current_exception();
         try {
@@ -631,6 +634,23 @@ void Device::set_fir(const och_fir_config &c) {
         } catch (...) {}
         std::rethrow_exception(error);
     }
+}
+void Device::set_fir(const och_fir_config &c) {
+    valid(c);
+    if (!reconfiguring_control) require_capability("fir_upload");
+    if ((rx || tx) && !reconfiguring_control) {
+        reconfigure([&] { set_fir(c); });
+        return;
+    }
+    auto before = get_clock();
+    bool was = configured;
+    configured = false;
+    transport_dirty = true;
+    upload_fir_staged(c);
+    unchanged_rate(before, get_clock());
+    fir_policy = FirPolicy::Manual;
+    auto_fir_tier = -1;
+    configured = was;
 }
 void Device::enable_fir(unsigned r, unsigned t) {
     require(r <= 1 && t <= 1, OCH_INVALID, "FIR states must be 0 or 1");
@@ -648,7 +668,13 @@ void Device::enable_fir(unsigned r, unsigned t) {
     require(rr.enabled == r && tt.enabled == t && rr.verified && tt.verified, OCH_PROTOCOL,
             "FIR enable readback mismatch");
     unchanged_rate(before, get_clock());
+    fir_policy = FirPolicy::Manual;
+    auto_fir_tier = -1;
     configured = was;
+}
+bool Device::rate_exact_for_factors(uint32_t rate, uint32_t rx_intdec, uint32_t tx_intdec, uint32_t ref_hz) {
+    const auto bbpll = planned_bbpll(rate, rx_intdec, tx_intdec);
+    return bbpll && bbpll_exact(bbpll, ref_hz);
 }
 void Device::set_clock(const och_clock_config &c) {
     require(c.struct_size == sizeof c, OCH_INVALID, "clock config ABI mismatch");

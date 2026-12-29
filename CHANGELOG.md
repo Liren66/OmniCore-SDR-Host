@@ -2,6 +2,22 @@
 
 Features added in each release. For matching firmware versions see [Firmware Compatibility](docs/firmware-compatibility.md); for measured data see [Benchmarks](docs/benchmarks.md). The C ABI has been 1 throughout: new fields are always appended to the end of a struct or take over a previously reserved slot, and stay compatible with older callers through `struct_size`. New functions need a library that includes those exports.
 
+## 1.1.3 (2026-12-29)
+
+- **Automatic decimation/interpolation RX+TX FIR selection (`<= 61.44 MSPS`)**:
+  - Added 4 symmetric linear-phase Kaiser low-pass FIR tiers in `src/core/auto_fir.hpp` and integrated automatic selection into `Device::apply_config()` (`src/core/configuration.cpp`, `rf.cpp`, `internal.hpp`) whenever firmware advertises `fir_upload=1` and `clock_config=1`:
+    - `<= 20 MSPS`: 128 taps, `4×` (raises `ADC_CLK` / Σ-Δ OSR up to `32×`, also unlocks low rates down to `521 kSPS`; `rx_gain=-6 dB`, `tx_gain=0 dB`)
+    - `20–40 MSPS`: 128 taps, `2×` (`OSR = 16×`)
+    - `40–53.33 MSPS`: 96 taps, `2×` (`OSR = 12×`)
+    - `53.33–61.44 MSPS`: 64 taps, `2×` (`OSR = 8×`)
+    - `> 61.44 MSPS` overclock: FIR bypassed, preserving `v1.1.1` wideband BBF ordering (`rx/tx_rf_bandwidth=` before `clock_sample_rate=`).
+  - Stages both RX and TX with `enabled=0` before issuing an atomic `fir_enable=1,1` and checks CRC32/metadata first to skip redundant uploads when the tier filter is already loaded.
+  - Explicit `och_set_fir()` / `och_set_fir_enabled()` calls switch the handle to manual policy so subsequent `och_configure()` calls preserve user overrides (except when entering `> 61.44 MSPS` overclock).
+- **Verification**:
+  - `ctest` 13/13 PASS (including new `test_auto_fir_policy` in `tests/fake_link_test.cpp`).
+  - Live hardware (`OMNICORE1972907D`, `LO=1500 MHz`, `Gain=0 dB`): low-gain spectral shoulder reduced from `+16.9 / +16.0 / +16.1 dB` to `+0.2 / +0.7 / +3.5 dB` at `20 / 30.72 / 50 MSPS` (RX unity gain delta `-0.10 .. -0.76 dB` vs FIR-off); `1.00 MSPS` verified flat (`+0.0 dB`).
+  - `och selftest` PASS; `och bench` PASS (`30.72M 2T2R 12-bit 5s` `184.0/184.0 MB/s`, `122.88M 1R1T 8-bit 3s`, `61.44M 2T2R 8-bit 3s` `243.7/244.8 MB/s`, all `0` faults).
+
 ## 1.1.2 (2026-12-26)
 
 - **Extended AD9361 internal LO range (`47 MHz – 6.2 GHz`)**:

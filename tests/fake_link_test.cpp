@@ -600,6 +600,177 @@ namespace {
             CHECK(i_rate < i_rx3 && i_rate < i_tx3);
         }
     }
+    void test_auto_fir_policy() {
+        struct FirSlot {
+            unsigned taps = 64, factor = 1, enabled = 0, verified = 1;
+            int gain = 0;
+            uint32_t crc = 12345;
+            std::vector<int16_t> coef = std::vector<int16_t>(64, 0);
+        };
+        auto raw = std::make_unique<FakeLink>();
+        auto *fl = raw.get();
+        FirSlot fir[2];
+        fir[1].gain = -6;
+        uint32_t rate = 30720000, iq_bits = 12;
+        unsigned upload_tx = 0, upload_rx = 0, cur_dir = 0;
+        std::vector<int16_t> staging;
+        unsigned st_taps = 0, st_factor = 0;
+        int st_gain = 0;
+        std::vector<std::string> seq;
+        auto crc32 = [](const std::vector<int16_t> &v) {
+            uint32_t c = 0xffffffffU;
+            for (int16_t s: v)
+                for (unsigned b = 0; b < 2; ++b) {
+                    c ^= (static_cast<uint16_t>(s) >> (8 * b)) & 255U;
+                    for (unsigned k = 0; k < 8; ++k) c = (c >> 1) ^ ((0U - (c & 1U)) & 0xedb88320U);
+                }
+            return ~c;
+        };
+        auto split_nums = [](const std::string &s) {
+            std::vector<long long> out;
+            size_t pos = 0;
+            while (pos < s.size()) {
+                size_t comma = s.find(',', pos);
+                out.push_back(std::stoll(s.substr(pos, comma == std::string::npos ? comma : comma - pos)));
+                if (comma == std::string::npos) break;
+                pos = comma + 1;
+            }
+            return out;
+        };
+        fl->system_info =
+                "transport=framed16k firmware=NEW hw_time=1 iq_format=1 iq8_2t2r=1 iq8_all_modes=1 clock_config=1 fir_upload=1 overclock_122m=1";
+        fl->on_command = [&](const std::string &cmd) -> std::optional<std::string> {
+            seq.push_back(cmd);
+            if (cmd.rfind("iq_format=", 0) == 0) {
+                iq_bits = static_cast<unsigned>(std::stoul(cmd.substr(10)));
+                return "ok";
+            }
+            if (cmd == "iq_format?") {
+                const std::string b = std::to_string(iq_bits);
+                return "iq_format=" + b + " requested=" + b + " applied=" + b +
+                       " supported=12,8 cfg_busy=0 cfg_error=0 verified=1 scope=all";
+            }
+            if (cmd.rfind("clock_sample_rate=", 0) == 0) {
+                rate = static_cast<uint32_t>(std::stoul(cmd.substr(18)));
+                return "clock_sample_rate=" + std::to_string(rate) + " verified=1";
+            }
+            if (cmd == "clock_chain?") {
+                const uint32_t rf = rate * (fir[0].enabled ? fir[0].factor : 1U);
+                const uint32_t tf = rate * (fir[1].enabled ? fir[1].factor : 1U);
+                const std::string rx_ch = "983040000,491520000,245760000,122880000," + std::to_string(rf) + "," + std::to_string(rate);
+                const std::string tx_ch = "983040000,245760000,122880000,122880000," + std::to_string(tf) + "," + std::to_string(rate);
+                return "ref=40000000 rx=" + rx_ch + " tx=" + tx_ch;
+            }
+            if (cmd == "rx_fir_config?" || cmd == "tx_fir_config?") {
+                const unsigned d = (cmd[0] == 't') ? 1U : 0U;
+                const auto &s = fir[d];
+                return std::string(d ? "tx" : "rx") + "_fir_config=1 taps=" + std::to_string(s.taps) +
+                       " factor=" + std::to_string(s.factor) + " gain_dB=" + std::to_string(s.gain) +
+                       " enabled=" + std::to_string(s.enabled) + " crc32=" + std::to_string(s.crc) +
+                       " verified=" + std::to_string(s.verified);
+            }
+            if (cmd.rfind("rx_fir_begin=", 0) == 0 || cmd.rfind("tx_fir_begin=", 0) == 0) {
+                cur_dir = (cmd[0] == 't') ? 1U : 0U;
+                auto v = split_nums(cmd.substr(13));
+                st_taps = static_cast<unsigned>(v[1]);
+                st_factor = static_cast<unsigned>(v[2]);
+                st_gain = static_cast<int>(v[3]);
+                staging.clear();
+                return "fir_begin=ok";
+            }
+            if (cmd.rfind("fir_data=", 0) == 0) {
+                auto v = split_nums(cmd.substr(9));
+                for (size_t i = 2; i < v.size(); ++i) staging.push_back(static_cast<int16_t>(v[i]));
+                return "fir_data=ok";
+            }
+            if (cmd.rfind("fir_commit=", 0) == 0) {
+                auto v = split_nums(cmd.substr(11));
+                fir[cur_dir].taps = st_taps;
+                fir[cur_dir].factor = st_factor;
+                fir[cur_dir].gain = st_gain;
+                fir[cur_dir].enabled = static_cast<unsigned>(v[1]);
+                fir[cur_dir].coef = staging;
+                fir[cur_dir].crc = crc32(staging);
+                if (cur_dir == 0) ++upload_rx;
+                else ++upload_tx;
+                return "fir_commit=ok";
+            }
+            if (cmd.rfind("rx_fir_read=", 0) == 0 || cmd.rfind("tx_fir_read=", 0) == 0) {
+                const unsigned d = (cmd[0] == 't') ? 1U : 0U;
+                auto v = split_nums(cmd.substr(12));
+                std::string r = std::string(d ? "tx" : "rx") + "_fir_read=" + std::to_string(v[0]);
+                for (long long i = 0; i < v[1]; ++i) r += " " + std::to_string(fir[d].coef[static_cast<size_t>(v[0] + i)]);
+                return r;
+            }
+            if (cmd.rfind("fir_enable=", 0) == 0) {
+                auto v = split_nums(cmd.substr(11));
+                fir[0].enabled = static_cast<unsigned>(v[0]);
+                fir[1].enabled = static_cast<unsigned>(v[1]);
+                return "ok";
+            }
+            return std::nullopt;
+        };
+
+        och_device d;
+        d.attach(std::move(raw));
+
+        // Tier 0: 20M -> 128 taps, 4x, rx_gain=-6, tx_gain=0, enabled=1
+        auto c = default_config();
+        c.rx_mask = 1; c.tx_mask = 0; c.sample_rate = 20000000;
+        d.configure(c);
+        CHECK(fir[0].taps == 128 && fir[0].factor == 4 && fir[0].gain == -6 && fir[0].enabled == 1);
+        CHECK(fir[1].taps == 128 && fir[1].factor == 4 && fir[1].gain == 0 && fir[1].enabled == 1);
+        CHECK(upload_rx == 1 && upload_tx == 1);
+
+        // Same tier (20M -> 10M): MUST NOT re-upload coefficients
+        c.sample_rate = 10000000;
+        d.configure(c);
+        CHECK(fir[0].enabled == 1 && upload_rx == 1 && upload_tx == 1 && d.config.sample_rate == 10000000);
+
+        // Tier 1: 30.72M -> 128 taps, 2x
+        c.sample_rate = 30720000;
+        d.configure(c);
+        CHECK(fir[0].taps == 128 && fir[0].factor == 2 && fir[0].enabled == 1 && fir[1].factor == 2 && fir[1].gain == 0);
+        CHECK(upload_rx == 2 && upload_tx == 2);
+
+        // Tier 2: 50M -> 96 taps, 2x
+        c.sample_rate = 50000000;
+        d.configure(c);
+        CHECK(fir[0].taps == 96 && fir[0].factor == 2 && fir[0].enabled == 1 && fir[1].taps == 96);
+
+        // Tier 3: 61.44M -> 64 taps, 2x
+        c.sample_rate = 61440000;
+        d.configure(c);
+        CHECK(fir[0].taps == 64 && fir[0].factor == 2 && fir[0].enabled == 1 && fir[1].taps == 64);
+
+        // Overclock 122.88M (1R 8b) -> FIR disabled, bw before rate preserved
+        seq.clear();
+        c.usb_iq_bits = 8; c.sample_rate = 122880000; c.rx_bandwidth = 56000000; c.tx_bandwidth = 56000000;
+        d.configure(c);
+        CHECK(fir[0].enabled == 0 && fir[1].enabled == 0);
+        auto idx_of = [&](const std::string &cmd) -> size_t {
+            for (size_t i = 0; i < seq.size(); ++i) if (seq[i] == cmd) return i;
+            return seq.size();
+        };
+        CHECK(idx_of("fir_enable=0,0") < idx_of("clock_sample_rate=122880000"));
+        CHECK(idx_of("rx_rf_bandwidth=56000000") < idx_of("clock_sample_rate=122880000"));
+
+        // Exit overclock -> 61.44M (2T2R 8b): rate drops before rx_channel=3 and Tier 3 FIR re-enabled
+        seq.clear();
+        const unsigned prev_rx = upload_rx, prev_tx = upload_tx;
+        c.sample_rate = 61440000; c.rx_mask = 3; c.tx_mask = 3;
+        d.configure(c);
+        CHECK(idx_of("clock_sample_rate=61440000") < idx_of("rx_channel=3"));
+        CHECK(fir[0].taps == 64 && fir[0].enabled == 1 && fir[1].enabled == 1);
+        CHECK(upload_rx == prev_rx && upload_tx == prev_tx); // board already held Tier 3 CRC
+
+        // Manual override: och_set_fir_enabled(0, 0) prevents auto-FIR from re-enabling
+        d.enable_fir(0, 0);
+        CHECK(fir[0].enabled == 0 && fir[1].enabled == 0);
+        c.sample_rate = 20000000; c.rx_mask = 1; c.tx_mask = 0;
+        d.configure(c);
+        CHECK(fir[0].enabled == 0 && fir[1].enabled == 0);
+    }
 } // namespace
 
 int main() {
@@ -615,6 +786,7 @@ int main() {
     test_uneven_transfer_size();
     test_rx_transfer_alignment();
     test_iq8_all_modes_and_overclock();
+    test_auto_fir_policy();
     std::printf("FAKE LINK TEST: %s (%d failures)\n", failures ? "FAIL" : "PASS", failures);
     return failures ? 1 : 0;
 }

@@ -279,11 +279,23 @@ struct och::core::Device {
 
     void reconfigure(const std::function<void()> &);
 
+    // Explicit user FIR calls switch to Manual so subsequent configure() calls
+    // preserve them (except when entering >61.44 MSPS overclock).
+    enum class FirPolicy { Auto, Manual };
+    FirPolicy fir_policy = FirPolicy::Auto;
+    int auto_fir_tier = -1;
+
     och_fir_config get_fir(unsigned direction);
 
     void set_fir(const och_fir_config &);
 
+    void upload_fir_staged(const och_fir_config &);
+
+    bool fir_matches_metadata(unsigned direction, const och_fir_config &want, bool *enabled_out = nullptr);
+
     void enable_fir(unsigned rx_enabled, unsigned tx_enabled);
+
+    bool rate_exact_for_factors(uint32_t rate, uint32_t rx_intdec, uint32_t tx_intdec, uint32_t ref_hz);
 
     och_clock_config get_clock();
 
